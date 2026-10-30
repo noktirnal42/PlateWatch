@@ -59,7 +59,7 @@ def image_meta(subset, wanted):
     for row in stream_rows(IMAGES[subset]):
         iid = row["ImageID"]
         if iid in wanted and row["License"] == CC_BY_2 and row.get("Rotation", "0") in ("", "0", "0.0"):
-            meta[iid] = {"id": iid, "author": row["Author"], "page": row["OriginalLandingURL"], "license": row["License"],
+            meta[iid] = {"id": iid, "author": row["Author"], "landingURL": row["OriginalLandingURL"], "license": row["License"],
                          "title": row["Title"], "rotation": row.get("Rotation", ""),
                          "url": row.get("Thumbnail300KURL") or row["OriginalURL"]}
     return meta
