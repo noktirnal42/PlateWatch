@@ -227,12 +227,21 @@ final class RecordsWorkspace {
 
     /// Fetches one feed (https only, size-capped). Failures are kept on the subscription, not thrown.
     @discardableResult
-    func refreshFeed(_ id: UUID) async -> Int {
-        guard let sub = rss.subscriptions.first(where: { $0.id == id }), refreshingFeeds.insert(id).inserted else { return 0 }
+    func refreshFeed(_ id: UUID, manual: Bool = true) async -> Int {
+        guard let sub = rss.subscriptions.first(where: { $0.id == id }) else { return 0 }
+        // Automatic passes leave a failing feed alone until its backoff expires; a manual refresh always tries.
+        if !manual, !rss.isDueForAutomaticRefresh(id) { return 0 }
+        guard refreshingFeeds.insert(id).inserted else { return 0 }
         defer { refreshingFeeds.remove(id) }
         do {
-            let parsed = try await RSSFetcher().fetch(sub.url)
-            return rss.merge(parsed, into: id)
+            switch try await RSSFetcher().fetchIfChanged(sub.url, etag: sub.etag, lastModified: sub.lastModified) {
+            case .notModified:
+                rss.recordNotModified(for: id)
+                return 0
+            case .updated(let parsed, let etag, let lastModified):
+                rss.storeValidators(etag: etag, lastModified: lastModified, for: id)
+                return rss.merge(parsed, into: id)
+            }
         } catch {
             rss.recordFailure("\(error)", for: id)
             return 0
@@ -241,9 +250,9 @@ final class RecordsWorkspace {
 
     /// Refreshes every subscription sequentially so no host is hit in parallel.
     @discardableResult
-    func refreshAllFeeds() async -> Int {
+    func refreshAllFeeds(manual: Bool = true) async -> Int {
         var added = 0
-        for sub in rss.subscriptions { added += await refreshFeed(sub.id) }
+        for sub in rss.subscriptions { added += await refreshFeed(sub.id, manual: manual) }
         return added
     }
 
@@ -257,7 +266,7 @@ final class RecordsWorkspace {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(interval * 60))
                 guard !Task.isCancelled, let self else { return }
-                await self.refreshAllFeeds()
+                await self.refreshAllFeeds(manual: false)
                 self.lastAutoRefresh = Date()
             }
         }

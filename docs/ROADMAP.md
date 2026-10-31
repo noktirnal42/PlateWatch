@@ -126,7 +126,7 @@ first.
   re-hosting without attribution) — Hub Records → Feeds RSS/Atom reader built (2026-10-18): https-only
   subscriptions, groups, timed auto-refresh, OPML, a six-feed verified suggestion list, and save-for-review as a
   pending cited candidate. Still open: Brady/decertification/court-publisher feed coverage beyond the starter list
-  and per-publisher licence notes.
+  and per-publisher licence notes (the suggested-feeds sheet now states what is kept locally and defers to each publisher's terms; individual licences are not yet researched).
 - ✅ FOIA request generator (`FleetImporters`, M3) — foundation for records
   requests that feed this program
 

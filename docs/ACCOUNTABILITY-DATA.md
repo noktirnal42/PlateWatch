@@ -228,3 +228,9 @@ Groups and refresh: feeds may carry an operator-chosen group; an optional timer 
 all feeds sequentially. "Suggested…" lists six feeds that were fetched and parsed on 2026-10-18; they are never followed
 automatically. Publisher attribution is shown with every entry and the original link is always offered.
 
+Feed politeness and resilience (2026-10-30): refreshes send `If-None-Match` / `If-Modified-Since` from the last successful fetch and treat
+`304 Not Modified` as healthy; a failing feed backs off 15 min → doubling → 6 h (automatic refreshes skip it until then, the row shows
+"Retrying …" with a "Retry now" action, and a manual refresh always tries). Subscriptions saved before this change load unchanged. The
+suggested-feeds sheet states plainly what is kept locally and that reuse of publisher text is governed by the publisher's terms; it is not
+a licence statement.
+

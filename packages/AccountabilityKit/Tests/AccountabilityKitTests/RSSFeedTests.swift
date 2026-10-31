@@ -144,4 +144,76 @@ final class RSSFeedTests: XCTestCase {
         var lib = RSSLibrary()
         XCTAssertNoThrow(try lib.subscribe(title: RSSSuggestion.catalogue[0].title, url: RSSSuggestion.catalogue[0].url, group: RSSSuggestion.catalogue[0].group))
     }
+
+    // MARK: conditional GET and backoff
+
+    private struct HeaderFetcher: HTTPFetching {
+        let status: Int
+        let body: Data
+        let headers: [String: String]
+        let seen: SeenRequests
+        func fetch(_ request: URLRequest) async throws -> (data: Data, status: Int) { (body, status) }
+        func fetchResponse(_ request: URLRequest) async throws -> HTTPFetchResponse {
+            seen.add(request)
+            return HTTPFetchResponse(data: body, status: status, headers: headers)
+        }
+    }
+    private final class SeenRequests: @unchecked Sendable {
+        private let lock = NSLock(); private var all: [URLRequest] = []
+        func add(_ r: URLRequest) { lock.lock(); all.append(r); lock.unlock() }
+        var last: URLRequest? { lock.lock(); defer { lock.unlock() }; return all.last }
+    }
+
+    func testConditionalFetchSendsValidatorsAndReadsNewOnes() async throws {
+        let seen = SeenRequests()
+        let fetcher = RSSFetcher(fetcher: HeaderFetcher(status: 200, body: Data(rss.utf8),
+                                                        headers: ["etag": "\"v2\"", "last-modified": "Sat, 03 Oct 2026 00:00:00 GMT"], seen: seen))
+        let result = try await fetcher.fetchIfChanged(URL(string: "https://x.example/f")!, etag: "\"v1\"", lastModified: "Fri, 02 Oct 2026 00:00:00 GMT")
+        guard case .updated(let feed, let etag, let modified) = result else { return XCTFail() }
+        XCTAssertEqual(feed.entries.count, 2)
+        XCTAssertEqual(etag, "\"v2\""); XCTAssertEqual(modified, "Sat, 03 Oct 2026 00:00:00 GMT")
+        XCTAssertEqual(seen.last?.value(forHTTPHeaderField: "If-None-Match"), "\"v1\"")
+        XCTAssertEqual(seen.last?.value(forHTTPHeaderField: "If-Modified-Since"), "Fri, 02 Oct 2026 00:00:00 GMT")
+    }
+
+    func testNotModifiedIsNotAnErrorAndOtherStatusesAre() async throws {
+        let seen = SeenRequests()
+        let url = URL(string: "https://x.example/f")!
+        let ok = try await RSSFetcher(fetcher: HeaderFetcher(status: 304, body: Data(), headers: [:], seen: seen))
+            .fetchIfChanged(url, etag: "e", lastModified: nil)
+        if case .notModified = ok {} else { XCTFail() }
+        do { _ = try await RSSFetcher(fetcher: HeaderFetcher(status: 503, body: Data(), headers: [:], seen: seen)).fetchIfChanged(url, etag: nil, lastModified: nil); XCTFail() }
+        catch { XCTAssertEqual(error as? RSSFetcher.FetchError, .http(503)) }
+    }
+
+    func testBackoffDoublesCapsAndResetsOnSuccess() throws {
+        XCTAssertEqual(RSSSubscription.backoff(afterFailures: 1), 15 * 60)
+        XCTAssertEqual(RSSSubscription.backoff(afterFailures: 2), 30 * 60)
+        XCTAssertEqual(RSSSubscription.backoff(afterFailures: 20), 6 * 3600)
+        var lib = RSSLibrary()
+        let sub = try lib.subscribe(url: URL(string: "https://a.example/feed")!)
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        lib.recordFailure("HTTP 500", for: sub.id, at: t0)
+        lib.recordFailure("HTTP 500", for: sub.id, at: t0)
+        XCTAssertEqual(lib.subscriptions[0].consecutiveFailures, 2)
+        XCTAssertFalse(lib.isDueForAutomaticRefresh(sub.id, now: t0.addingTimeInterval(60)), "still backing off")
+        XCTAssertTrue(lib.isDueForAutomaticRefresh(sub.id, now: t0.addingTimeInterval(31 * 60)))
+        lib.recordNotModified(for: sub.id, at: t0)
+        XCTAssertEqual(lib.subscriptions[0].consecutiveFailures, 0)
+        XCTAssertNil(lib.subscriptions[0].lastError)
+        XCTAssertTrue(lib.isDueForAutomaticRefresh(sub.id, now: t0))
+    }
+
+    func testOldSavedSubscriptionsStillDecode() throws {
+        let json = """
+        {"id":"\(UUID().uuidString)","title":"Old","url":"https://a.example/feed","addedAt":"2026-10-01T00:00:00Z","group":"Courts"}
+        """
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let sub = try decoder.decode(RSSSubscription.self, from: Data(json.utf8))
+        XCTAssertEqual(sub.group, "Courts"); XCTAssertEqual(sub.consecutiveFailures, 0); XCTAssertNil(sub.etag)
+    }
+
+    func testSuggestionUsageNoteDoesNotClaimALicence() {
+        XCTAssertTrue(RSSSuggestion.catalogue.allSatisfy { $0.usage.contains("never re-hosted") && $0.usage.contains("terms") })
+    }
 }
