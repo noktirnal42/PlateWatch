@@ -167,6 +167,8 @@ The training photos are mostly UK (double-decker buses, UK plates), yet plate *s
 `CoreMLDetectorStage` unchanged (`VNRecognizedObjectObservation`); `EvalHarness --plate-model <file>` compares any model.
 Not yet registered or bundled: neither the app nor the Hub runs a CoreML model today.
 
+**Retrain on the larger Open Images set (2026-10-30/31): did not beat the shipped model, not registered.** 5,131 / 615 / 637 images (CC BY 2.0, `scripts/fetch_openimages.py`), 2,000 iterations, `scripts/train_plate_detector.swift` (about 45 min). Create ML test mAP@IoU0.5 0.416 (varied-IoU 0.218). Eval-harness corpus (62 images): **plate reads 16/62 vs 19/62 for `plate-detector-createml-v1`**, fleet recall 61% vs 63%, precision 100%, 0 civilian false positives. The registry rule is to keep a model only if it beats the current one, so `plate-detector-createml-v1` stays. More data of the same kind (mostly non-US photos) did not help; next candidates are US-plate-heavy data or more iterations. Two earlier runs died when the external drive disconnected; the dataset was then copied to the internal disk for this run.
+
 ### Fleet classifier — Image Classification, Feature Print V1 → V2, 25 iterations (minutes)
 | run | data | split | test acc | your photos (Waltham / Minneapolis) |
 |---|---|---|---|---|
