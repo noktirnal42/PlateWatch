@@ -162,13 +162,13 @@ struct RecordsFeedsView: View {
             }
             if let err = sub.lastError {
                 Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2)
-                if let retry = sub.nextRetryAt {
-                    HStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    if let retry = sub.nextRetryAt {
                         Text("Retrying \(retry, format: .relative(presentation: .named))").font(.caption2).foregroundStyle(.secondary)
-                        Button("Retry now") { Task { await workspace.refreshFeed(sub.id) } }
-                            .buttonStyle(.link).font(.caption2)
-                            .accessibilityLabel("Retry \(sub.title) now")
                     }
+                    Button("Retry now") { Task { await workspace.refreshFeed(sub.id) } }
+                        .buttonStyle(.link).font(.caption2)
+                        .accessibilityLabel("Retry \(sub.title) now")
                 }
             }
             else if let at = sub.lastFetchedAt { Text("Updated \(at, format: .relative(presentation: .named))").font(.caption2).foregroundStyle(.secondary) }

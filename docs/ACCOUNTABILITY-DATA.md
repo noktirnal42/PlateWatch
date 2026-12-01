@@ -285,3 +285,8 @@ source-watch log — nothing is stored twice. Decisions run through the normal c
 - Shortcuts: ⌘↩ accept/reviewed, ⌘⌫ reject.
 Tests: `ReviewInboxTests` (3), `InboxWorkspaceTests` (1). Not in the inbox yet: the vehicle Review queue (SwiftData), moderator
 takedowns, and agent/RSS saved items — they keep their own panes.
+
+Parser tolerance (2026-12-01, found live): the ACLU feed began emitting a blank line before `<?xml`, which libxml rejects as invalid XML, so the
+feed showed `notAFeed` for weeks. The reader now drops anything before the first `<` (blank lines, byte-order mark) before parsing; truly empty
+or non-XML bodies are still rejected. Any failing feed shows "Retry now" even if it failed under an older build.
+

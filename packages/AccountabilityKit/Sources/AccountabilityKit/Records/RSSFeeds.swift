@@ -88,11 +88,18 @@ public enum RSSParser {
     public static func parse(_ data: Data) throws -> ParsedFeed {
         guard data.count <= maxBytes else { throw RSSParseError.tooLarge }
         let delegate = Delegate()
-        let parser = XMLParser(data: data)
+        let parser = XMLParser(data: trimLeadingJunk(data))
         parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         guard parser.parse() || !delegate.entries.isEmpty, delegate.sawFeedRoot else { throw RSSParseError.notAFeed }
         return ParsedFeed(title: clean(delegate.feedTitle), entries: Array(delegate.entries.prefix(maxEntries)))
+    }
+
+    /// Some publishers emit blank lines (or a byte-order mark) before `<?xml`, which is invalid XML and makes libxml reject the
+    /// whole document (the ACLU feed did this in 2026). Drop anything before the first `<`.
+    static func trimLeadingJunk(_ data: Data) -> Data {
+        guard let first = data.firstIndex(of: UInt8(ascii: "<")), first != data.startIndex else { return data }
+        return data.subdata(in: first..<data.endIndex)
     }
 
     // MARK: text helpers

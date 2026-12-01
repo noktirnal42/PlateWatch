@@ -216,4 +216,12 @@ final class RSSFeedTests: XCTestCase {
     func testSuggestionUsageNoteDoesNotClaimALicence() {
         XCTAssertTrue(RSSSuggestion.catalogue.allSatisfy { $0.usage.contains("never re-hosted") && $0.usage.contains("terms") })
     }
+
+    func testToleratesBlankLinesAndBOMBeforeTheXMLDeclaration() throws {
+        let sloppy = "\n\n" + rss
+        XCTAssertEqual(try RSSParser.parse(Data(sloppy.utf8)).entries.count, 2)
+        let bom = Data([0xEF, 0xBB, 0xBF]) + Data(rss.utf8)
+        XCTAssertEqual(try RSSParser.parse(bom).entries.count, 2)
+        XCTAssertThrowsError(try RSSParser.parse(Data("   ".utf8)))
+    }
 }
