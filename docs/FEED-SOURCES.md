@@ -340,3 +340,8 @@ Sources: Socrata support, *Generating App Tokens and API Keys* (updated 2025-10-
 Notes: Socrata says requests carrying a token are not throttled unless abusive, while anonymous requests share a per-IP pool;
 the token is sent as the `X-App-Token` header over https (preferred over the `$$app_token` URL parameter, which we never use);
 a leaked token lets someone else spend your quota, so rotate it in Developer Settings if it is ever pasted somewhere public.
+
+**Live check 2026-12-01 (owner's token, Seattle PD roster endpoint):** the token was read from the Keychain, attached as
+`X-App-Token`, and the portal answered 200. A deliberately wrong token also answered 200, so a 200 proves the request path works
+with the header, not that Socrata recognised the token; the benefit only shows under load (anonymous 429s). Opt-in test:
+`PLATEWATCH_SOCRATA_TOKEN=… swift test --filter SocrataLiveTests` (skipped otherwise; never prints the token).

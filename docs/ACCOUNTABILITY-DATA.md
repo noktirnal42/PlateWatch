@@ -299,3 +299,14 @@ or non-XML bodies are still rejected. Any failing feed shows "Retry now" even if
 - **Flags in Review:** the cited-records strip beside a recognised vehicle shows an orange warning on any record, and on any
   confirmed official, whose citation points at a page that changed, vanished or became unreachable
   (`SourceWatchLog.worstFlag(for:)`), so stale evidence is never presented silently. The warning says to re-read the source; it does not hide the record.
+
+### Live verification in the installed Hub (2026-12-01)
+Signed Hub rebuilt and installed with `apps/macos-hub/scripts/build_signed_and_install.sh`. With the owner's Socrata token stored:
+NYC roster re-import completed (55,424 names, ~54 s, snapshot rewritten); Records → Inbox lists the 98 pending court candidates
+with the detail/accept/reject panel; People shows Check now, the Daily toggle and the cited-source count. Findings:
+- **CourtListener pages answer 403 to automated fetches** (docket pages and `robots.txt`), so the cited-source watcher cannot
+  verify the four CourtListener dockets; with the robots check they are treated as blocked (not checked), not as vanished. Verifying
+  them would need the CourtListener API (token support already exists for court search) — not built.
+- The watcher's per-page 20 h interval meant a second "Check now" the same day fetched nothing; the daily schedule, robots handling
+  and Review warnings are covered by unit tests but were not observed against live pages beyond this.
+- Not exercised: accepting/rejecting inbox items (the 98 items are real pending data and were left untouched).
