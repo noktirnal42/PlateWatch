@@ -38,6 +38,7 @@ struct RecordsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Records workspace", selection: $tab) {
+                Text("Inbox\(RecordsWorkspace.shared.inbox.total > 0 ? " (\(RecordsWorkspace.shared.inbox.total))" : "")").tag(7)
                 Text("FOIA draft").tag(0)
                 Text("Requests").tag(3)
                 Text("Court & lists").tag(4)
@@ -45,7 +46,7 @@ struct RecordsPane: View {
                 Text("Feeds").tag(6)
                 Text("Directory").tag(1)
                 Text("Programme").tag(2)
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 640)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 720)
             ZStack {
                 if tab == 0 || visitedTabs.contains(0) { builder.opacity(tab == 0 ? 1 : 0).allowsHitTesting(tab == 0).accessibilityHidden(tab != 0).disabled(tab != 0) }
                 if tab == 1 || visitedTabs.contains(1) { directory.opacity(tab == 1 ? 1 : 0).allowsHitTesting(tab == 1).accessibilityHidden(tab != 1).disabled(tab != 1) }
@@ -53,6 +54,7 @@ struct RecordsPane: View {
                 if tab == 4 || visitedTabs.contains(4) { RecordsCourtListsView().opacity(tab == 4 ? 1 : 0).allowsHitTesting(tab == 4).accessibilityHidden(tab != 4).disabled(tab != 4) }
                 if tab == 5 || visitedTabs.contains(5) { RecordsPeopleView().opacity(tab == 5 ? 1 : 0).allowsHitTesting(tab == 5).accessibilityHidden(tab != 5).disabled(tab != 5) }
                 if tab == 6 || visitedTabs.contains(6) { RecordsFeedsView().opacity(tab == 6 ? 1 : 0).allowsHitTesting(tab == 6).accessibilityHidden(tab != 6).disabled(tab != 6) }
+                if tab == 7 || visitedTabs.contains(7) { RecordsInboxView().opacity(tab == 7 ? 1 : 0).allowsHitTesting(tab == 7).accessibilityHidden(tab != 7).disabled(tab != 7) }
                 if tab == 2 || visitedTabs.contains(2) { programme.opacity(tab == 2 ? 1 : 0).allowsHitTesting(tab == 2).accessibilityHidden(tab != 2).disabled(tab != 2) }
             }
             .onChange(of: tab) { _, value in visitedTabs.insert(value) }

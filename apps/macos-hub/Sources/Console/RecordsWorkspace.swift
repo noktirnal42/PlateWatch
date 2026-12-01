@@ -50,6 +50,23 @@ final class RecordsWorkspace {
     var rss: RSSLibrary { didSet { save(rss, rssStore) } }
     var sourceWatch: SourceWatchLog { didSet { save(sourceWatch, watchStore) } }
     private(set) var checkingSources = false
+    /// Everything awaiting a human decision, derived from the ledger and the source watch.
+    var inbox: ReviewInbox { ReviewInbox.build(ledger: ledger, watch: sourceWatch) }
+    private var undoState: (label: String, ledger: RecordsLedger, watch: SourceWatchLog)?
+    var undoLabel: String? { undoState?.label }
+
+    /// Applies an inbox decision and remembers the state before it, so the last decision can be undone.
+    func decide(_ action: ReviewInbox.Action, on item: ReviewInbox.Item) throws {
+        var l = ledger, w = sourceWatch
+        try ReviewInbox.perform(action, on: item, ledger: &l, watch: &w)
+        undoState = (item.kind == .source ? "review" : action == .accept ? "accept" : "reject", ledger, sourceWatch)
+        ledger = l; sourceWatch = w
+    }
+
+    func undoLast() {
+        guard let u = undoState else { return }
+        ledger = u.ledger; sourceWatch = u.watch; undoState = nil
+    }
     private(set) var lastSourceReport: SourceWatcher.Report?
     private(set) var refreshingFeeds: Set<UUID> = []
     /// Minutes between automatic refreshes of every followed feed; 0 = off. Persisted in UserDefaults.

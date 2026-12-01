@@ -270,3 +270,18 @@ pages can change without the cited fact changing — and **Reviewed** adopts the
 People → "Cited sources — still there?" has Check now and the flagged list. State is stored locally in `source-watch.json`.
 Tests: `SourceWatchTests` (6). Not done: a scheduled daily run (manual button only), robots.txt checks for cited pages,
 and showing a flag next to a record in Review.
+
+### Review inbox (2026-12-01)
+Hub → Records & FOIA → **Inbox** lists everything awaiting a decision in one place: proposed unit links (conflicting claims
+first), cited pages that changed/vanished/became unreachable, pending record candidates and pending roster rows. The sidebar
+badge on "Records & FOIA" and the tab title show the count. `ReviewInbox` (AccountabilityKit) is a derived view over the ledger and
+source-watch log — nothing is stored twice. Decisions run through the normal cited, audited operations:
+- **Links:** can only be *rejected* here (reason required). Confirming needs an external citation chosen by a person, so the
+  button is "Review in People".
+- **Records:** accept stores the cited record without attaching it to anyone; reject marks the candidate rejected.
+- **Roster rows:** accept creates the cited profile (and a hidden proposed link if the row names a unit); reject discards it.
+- **Sources:** "Reviewed" adopts the page's new content as the baseline.
+- **Undo:** ⌘Z restores the ledger and watch log to just before the last inbox decision (one level; the audit log is restored too).
+- Shortcuts: ⌘↩ accept/reviewed, ⌘⌫ reject.
+Tests: `ReviewInboxTests` (3), `InboxWorkspaceTests` (1). Not in the inbox yet: the vehicle Review queue (SwiftData), moderator
+takedowns, and agent/RSS saved items — they keep their own panes.

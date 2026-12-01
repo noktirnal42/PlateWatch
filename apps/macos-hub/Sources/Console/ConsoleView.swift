@@ -45,7 +45,8 @@ struct ConsoleView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HUDLabel("PlateWatch Hub", color: HubTheme.accent).padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8)
                 ForEach(panes) { pane in
-                    Button { selection = pane } label: { HUDSidebarRow(title: pane.rawValue, icon: pane.icon, selected: selection == pane) }
+                    Button { selection = pane } label: { HUDSidebarRow(title: pane.rawValue, icon: pane.icon, selected: selection == pane,
+                                                       badge: pane == .records ? RecordsWorkspace.shared.inbox.total : 0) }
                         .buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)

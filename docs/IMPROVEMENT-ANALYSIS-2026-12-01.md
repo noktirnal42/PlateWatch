@@ -19,7 +19,7 @@ docs' own; none was re-measured here. Face matching stays gated by LEGAL-ETHICS 
 
 ## B. UI / UX
 
-- **One review inbox.** Candidates, roster rows, proposed links, vehicle Review and takedowns live in different tabs. A single
+- **One review inbox** *(records inbox built 2026-12-01; vehicle Review and takedowns still separate)*. Candidates, roster rows, proposed links, vehicle Review and takedowns live in different tabs. A single
   "Needs a decision" inbox with counts in the sidebar badge would cut hunting. (The new link queue is a start.)
 - **Decision context inline.** Show source excerpt, citation hash, other claims on the unit, and the agency's cited records beside
   Accept/Reject, with keyboard shortcuts for batch review.

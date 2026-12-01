@@ -188,6 +188,7 @@ struct HUDSidebarRow: View {
     let title: String
     let icon: String
     let selected: Bool
+    var badge = 0
     var body: some View {
         HStack(spacing: 9) {
             Image(systemName: icon).font(.system(size: 13)).frame(width: 18)
@@ -195,6 +196,11 @@ struct HUDSidebarRow: View {
             Text(title).font(.system(size: 13, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected || contrast == .increased ? HubTheme.textPrimary : HubTheme.textSecondary)
             Spacer(minLength: 0)
+            if badge > 0 {
+                Text("\(badge)").font(.system(size: 10, weight: .bold)).monospacedDigit().padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(HubTheme.accent.opacity(0.25))).foregroundStyle(HubTheme.textPrimary)
+                    .accessibilityLabel("\(badge) awaiting decision")
+            }
         }
         .padding(.vertical, 6).padding(.horizontal, 10)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? HubTheme.accent.opacity(contrast == .increased ? 0.28 : 0.13) : .clear))
