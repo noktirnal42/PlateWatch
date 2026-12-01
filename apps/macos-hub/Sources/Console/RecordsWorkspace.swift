@@ -113,9 +113,15 @@ final class RecordsWorkspace {
             await identifyOfficersInInbox()
             // Websites, news and photos: unverified findings filed on the official's page.
             var providers: [FindingProvider] = [WikipediaProvider(), GDELTNewsProvider(), LocalNewsProvider(items: rss.items)]
-            let braveKey = SourceCredentials.key(for: "brave-search")
-            providers.append(BraveSearchProvider(apiKey: braveKey))
-            if includeSocialProfiles { providers.append(SocialProfileProvider(apiKey: braveKey)) }
+            let search = WebSearchSelector.make(
+                braveKey: SourceCredentials.key(for: "brave-search"),
+                tavilyKey: SourceCredentials.key(for: "tavily"),
+                searxngURL: SourceCredentials.key(for: "searxng-url")
+            )
+            if let search {
+                providers.append(WebFindingsProvider(search: search))
+                if includeSocialProfiles { providers.append(SocialFindingsProvider(search: search)) }
+            }
             var l2 = ledger
             let f = (try? await OfficialFindingsResearcher(providers: providers).research(profile, ledger: &l2)) ?? FindingsReport()
             let failedSources = f.failures.isEmpty ? "" : " Some sources could not be reached and will be retried: \(f.failures.joined(separator: "; "))."
