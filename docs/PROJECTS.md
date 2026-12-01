@@ -237,6 +237,13 @@ tests must stay green before its status advances.
   (local only, `docs/ACCOUNTABILITY-DATA.md`). People tab (operator-side cited links) built. Roster CSV importer and an eight-source one-click police roster catalogue built; person-level import, citation-only storage, pending review, and hidden unit links are covered by 39 AccountabilityKit tests. Second-person moderation is implemented behind `REQUIRE_SECOND_REVIEW=1` and its shared policy is covered by server tests. Any publication remains external/deployment-gated. 2026-10-18: Records → Feeds adds a local RSS/Atom subscription reader (https-only, size-capped, OPML import/export, unread/star/search, save-for-review as a pending cited news candidate, draft-request hand-off); collapsible groups, timed auto-refresh (15 min–4 h) and a verified suggested-feeds sheet follow; 12 new AccountabilityKit tests. VA, US, TX, IL, MA, WA, NY, CT and NH deadlines now read from statute text (VA: 5 working days, +7 extension); CA AB 1821 chaptered 2026-09-30 and scheduled for 2027-01-01 in the deadline table.
 - **Validation:** the opt-in CourtListener smoke test reached the live v4 endpoint on 2026-10-16 with the public
   query `police` and returned 20 parseable dockets; PACER remains unexercised because it requires the owner's account.
+- 2026-12-01 (item 4/5, LEGAL-ETHICS owner reversal addendum (2)): vehicle-level unit watching + person↔location join —
+  `UnitSighting`, `UnitWatch`, `UnitWatchEvaluator`, `UnitSafetyHold`, `PersonSighting`; `UnitRecordsIndex` location firewall removed
+  (sightings + optional Rule-4 holds; history `sightings(forUnit:)`/`sightings(forAgencyKey:)`; `personSightings*`); Hub → Unit watch pane +
+  local alerts; 12 + 1 + 4 + 4 Hub tests. Officer file export/import — `OfficerFileArchive` single compressed PWZ1 integrity-checked
+  `.pwzofficer` archive (profile JSON + findings + artifacts + vault `.pwz`, byte-identical re-import; deterministic); `OfficialArtifact.Kind.snapshot`;
+  Hub `OfficerFileArchive.export/reimport` + Records → People buttons; website snapshot capture (`WKWebView.createPDF`, https-only,
+  non-persistent data store, confirmed `.website` findings only) into the vault; 7 + 1 + 3 tests.
 - **Next:** exercise PACER live (owner testing, free allowance); read statute text for the remaining FOIA
   deadline-table states (US, TX, IL, MA, WA, NY, CT, NH, VA read 2026-10-18; CA still needs its statute text read, and AB 1821's chaptered text and effective date confirmed).
 

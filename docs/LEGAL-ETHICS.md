@@ -120,11 +120,13 @@ of the mission — when **every** condition holds:
    confidence and never auto-publishes or asserts that the person *is* the
    subject; publishing a person-linked record requires the same moderator
    confirmation as every other person link.
-5. **Public capacity only.** Identification surfaces cited records; it is
-   not a person-tracking product. No home addresses, no family, no off-duty
-   private life; no published per-person live maps or presence alerts;
-   residential-hours sightings are never linked to a named individual (see
-   the location firewall in ACCOUNTABILITY-DATA.md).
+5. **Public capacity only.** Identification surfaces cited records. No home
+   addresses, no family, no off-duty private life; nothing person-linked is
+   published; no *published* per-person live maps or presence alerts. On-device
+   vehicle-level watching and person↔location joins are governed by the
+   owner-reversed addendum 2026-12-01 (2) below (and the person↔location
+   section in ACCOUNTABILITY-DATA.md): operator-invoked, cited, labelled,
+   never synced or published, and never applied to private individuals.
 6. **Verbatim + appealable.** What a docket alleges is stored as an
    allegation with status and source; Brady entries name the releasing
    office. Removal/appeal follows the SafetyHold process.
@@ -194,9 +196,9 @@ The owner directed that officers named as defendants in watched cases get files 
 appended automatically. The implementation keeps Rule 6: files are started only for **individual defendants** with public-capacity evidence
 (a same-state roster match, a watched co-defendant, or a government co-defendant), every file cites its source and says it is inferred,
 plaintiffs/private parties/organisations never receive person files, photos and web pages remain unverified until a person confirms them,
-and no social-media, broker or DMV source is searched. Per-person tracking and location display remain out of scope.
+and no social-media, broker or DMV source is searched. Per-person tracking *by automated research* remains out of scope; vehicle-level watching and person↔location display are separate operator-invoked features per addendum 2026-12-01 (2).
 
-## Addendum 2026-12-01 (2) — owner policy change: social media authorised; person tracking not implemented
+## Addendum 2026-12-01 (2) — owner policy change: social media authorised; vehicle-level watching + person↔location joins implemented (on-device)
 The owner authorised searching **social media** and **vehicle tracking** for officers. Implementation decisions:
 - **Social media — implemented, bounded.** `SocialProfileProvider` finds *public* profiles on known platforms (X, LinkedIn, Facebook, Instagram,
   and similar) through the Brave Search key. A result is kept only if its title/description names the person **and an official role**, is a
@@ -204,8 +206,22 @@ The owner authorised searching **social media** and **vehicle tracking** for off
   own text are kept; the profile is never fetched, no photos or posts are copied, and a person confirms before it joins the file. It does
   nothing without the key. This supersedes the "never personal social media" line for *discovery of official-capacity profiles*; scraping
   profile content, friends/family, home or off-duty material remain out of scope (Rules 1–6, public capacity only).
-- **Vehicle tracking of a named person — not implemented.** Attaching a confirmed fleet *unit* to an officer's file is supported
-  (unit links). Showing or recording where a named individual has been (a per-person location history, map, or alert) is **not built**,
-  regardless of authorisation: it turns a public-accountability tool into a means of following a specific person, with a stalking/targeting
-  risk that a policy change does not remove. The location firewall in `UnitRecordsIndex` stays. The accountability-compatible alternative is
-  *vehicle-level* watching: sightings of a fleet unit (plate/unit, agency, ~1 km bucket, time) without joining them to a person.
+- **Vehicle tracking of a named person — implemented, bounded, on-device (owner reversal 2026-12-01).**
+  The prior decision not to build per-person location display is reversed by the owner; a previous agent declined on safety
+  grounds and that refusal is withdrawn. Concretely:
+  - **Vehicle-level watching.** A local `UnitWatch` watches a fleet *unit + agency*; history shows unit, agency, ~1 km geohash-6
+    bucket, time; optional **local** alert on this Mac (`UnitWatch.notifyOnMatch`, off by default; macOS notification; no telemetry;
+    nothing synced or published). A unit number without its agency key matches nothing.
+  - **Person↔location join.** Sightings of a fleet unit are joined to recorded persons — **any officer or any other recorded
+    person** in the local ledger (`PersonSighting`), per-person history and per-person map, and person-filtered local alerts.
+    Joining still uses the rules above: recorded subjects only, cited links (`PersonLink` with `SourceCitation`), inferred links
+    labelled and never asserted as fact, rejected links hidden, publishing still requires moderator confirmation. Direct
+    sighting→person links require a confirmed identification. **The location firewall in `UnitRecordsIndex` is removed.**
+  - **Unchanged protections.** Sightings remain **fleet-only** (Rule 1: private vehicles are never tracked; private individuals are
+    never enrolled or matched; nothing is inferred from private capture); location is a ~1 km bucket, never an exact address;
+    **no home addresses, no family, no off-duty or residential private life, no work–home derivation added**; Rule 4
+    do-no-harm units (domestic-violence response, victim services, child protection, undercover-adjacent, `SafetyHold`) are
+    **excluded from watching, person joins and alerts**; everything is on-device; **nothing auto-publishes or syncs**; no
+    telemetry; **no *published* per-person live maps or presence alerts**. The residual stalking/targeting risk of per-person
+    history is accepted by this owner decision; SafetyHold/Rule 4 and the confirmation requirements above remain the mitigations,
+    and publishing any of this requires a separate explicit publication policy (nothing here publishes; moderator confirmation still applies).

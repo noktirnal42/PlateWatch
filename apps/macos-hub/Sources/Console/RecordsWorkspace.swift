@@ -177,6 +177,61 @@ final class RecordsWorkspace {
         }
     }
 
+    // MARK: Finding confirmation + website snapshot capture (item 5, 2026-12-01)
+
+    /// Renders a confirmed finding's page; injectable for tests. Production: `WKWebView.createPDF`.
+    #if canImport(WebKit)
+    var websitePDFRenderer: (any WebsitePDFRendering)? = WKWebViewPDFRenderer()
+    #else
+    var websitePDFRenderer: (any WebsitePDFRendering)? = nil
+    #endif
+
+    /// A person confirms a finding. Confirmed *website* findings additionally get a PDF snapshot of the page,
+    /// captured on-device and stored in the artifact vault (nothing is fetched for social-media findings).
+    func confirmFinding(id: UUID) async {
+        guard let f = ledger.findings.first(where: { $0.id == id }) else { return }
+        try? ledger.confirmFinding(id: id)
+        if f.kind == .website, f.status != .confirmed { await captureSnapshot(forFinding: f) }
+    }
+
+    /// WKWebView `createPDF` of the finding's URL into the vault; adds a `.snapshot` artifact to the officer's file.
+    @discardableResult
+    func captureSnapshot(forFinding f: OfficialFinding) async -> Bool {
+        guard f.kind == .website, f.url.scheme == "https", let renderer = websitePDFRenderer else { return false }
+        do {
+            let pdf = try await renderer.pdfData(for: f.url)
+            guard !pdf.isEmpty, pdf.count <= ArtifactVault.maxFileBytes else { return false }
+            let name = String(f.title.replacingOccurrences(of: "/", with: "-").prefix(60)) + "-snapshot.pdf"
+            let stored = try vault.store(pdf, originalName: name)
+            var a = OfficialArtifact(profileID: f.profileID, kind: .snapshot, title: "Snapshot of \(f.title)",
+                                     url: f.url, citation: f.citation, at: Date())
+            a.recordCopy(fileName: stored.fileName, sha256: stored.sha256, bytes: stored.originalBytes,
+                         storedBytes: stored.storedBytes, originalName: name)
+            // Not a duplicate capture.
+            if !ledger.artifacts.contains(where: { $0.profileID == f.profileID && $0.kind == .snapshot && $0.localSHA256 == stored.sha256 }) {
+                ledger.artifacts.append(a)
+                ledger.trimArtifacts(for: f.profileID)
+            }
+            return true
+        } catch { lastResearchNote = "Could not capture a snapshot of \(f.url.absoluteString): \(error.localizedDescription)"; return false }
+    }
+
+    // MARK: Officer file export / import (item 5, 2026-12-01)
+
+    /// Exports one officer file as a single compressed integrity-checked archive (profile JSON, findings, artifacts,
+    /// vault `.pwz` files). Local only.
+    func exportOfficerFile(id: UUID, to url: URL) throws {
+        let data = try OfficerFileArchive.export(profileID: id, ledger: ledger, vaultDirectory: directory.appendingPathComponent("artifacts", isDirectory: true))
+        try data.write(to: url, options: .atomic)
+    }
+
+    /// Re-imports an officer archive into this workspace's ledger + artifact vault. Local only.
+    func importOfficerFile(from url: URL) throws {
+        let data = try Data(contentsOf: url)
+        try OfficerFileArchive.reimport(archive: data, into: &ledger,
+                                        vaultDirectory: directory.appendingPathComponent("artifacts", isDirectory: true))
+    }
+
     /// Adds files the operator chooses (attachments, screenshots, saved pages, photos…) to an officer's file. They are stored compressed,
     /// by content hash, and open under their real names.
     func addFiles(_ urls: [URL], to profileID: UUID) {
@@ -388,7 +443,7 @@ final class RecordsWorkspace {
     /// Imported open-data rosters by source id (names + titles only; the portal is asked for nothing else).
     private(set) var rosterSnapshots: [String: RosterSnapshot] = [:]
     var rosterProgress: [String: Int] = [:]
-    private let directory: URL
+    let directory: URL
 
     private let trackerStore: JSONFileStore<FOIATracker>
     private let ledgerStore: JSONFileStore<RecordsLedger>

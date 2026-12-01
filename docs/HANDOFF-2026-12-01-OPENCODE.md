@@ -38,10 +38,11 @@ GDELT, followed feeds, optional web/social), compressed artifact vault, duplicat
    fails on SDK-preview licence/`sdkmanager`: fix or drop. *Done when CI on the branch is green or each red job is explained in NEXT-STEPS.md.*
 3. **Shared type-classifier input** (iOS/VehicleML `VehicleTypeClassifierStage` assumes a Vision image input; the released model is tensor-input, see
    docs/HUB-LIVE-TYPES-2026-10-23.md and the Hub adapter `HubVehicleTypeClassifier.swift`). *Done when the shared stage handles the tensor model with a test.*
-4. **Vehicle-level watching (NOT person tracking).** A fleet *unit* watch: when a recognised unit+agency is seen, show a vehicle/agency-level history
-   (unit, agency, ~1 km geohash bucket, time) and optional local alert. It must **not** join sightings to an officer/person or draw per-person maps —
-   the owner authorised tracking but Claude declined and it stays out (LEGAL-ETHICS addendum 2026-12-01 (2)); `UnitRecordsIndex` keeps its location firewall.
-   *Done when a unit can be watched and its sightings listed without any person link, with tests proving no person→location join exists.*
+4. **Vehicle-level watching + person↔location join (owner reversal 2026-12-01; supersedes Claude's decline).** A fleet *unit + agency* watch:
+   vehicle-level and agency-level history (unit, agency, ~1 km geohash bucket, time), optional **local** alert; sightings joined to any recorded
+   officer/person; per-person history + map; `UnitRecordsIndex` location firewall **removed**; Rule-4 `UnitSafetyHold` exclusions; on-device only,
+   nothing synced/published; see LEGAL-ETHICS addendum 2026-12-01 (2).
+   *Done when a unit can be watched, its sightings listed, and per-person joins work, with tests proving person→location join exists (types, queries, UI data).*
 5. **Officer file export/import** as one compressed archive (JSON + vault files, integrity-checked) and **website snapshot capture** (WKWebView `createPDF`
    of a confirmed finding into the vault). *Done when an export re-imports byte-identically.*
 6. **Agent reliability**: the Apple on-device model never finishes by itself (ends in the deterministic summary). Try prompt/format changes; re-run
@@ -53,7 +54,7 @@ GDELT, followed feeds, optional web/social), compressed artifact vault, duplicat
    Socrata/Tavily live checks. See docs/PROJECT-AUDIT-2026-10-23.md and IMPROVEMENT-ANALYSIS-2026-12-01.md.
 
 ## Do not
-- Add telemetry, social-media *content* scraping, DMV/broker data, person-location tracking, or automatic record acceptance/publication.
+- Add telemetry, social-media *content* scraping, DMV/broker data, or automatic record acceptance/publication. Person-location tracking is owner-authorised on-device only (item 4; LEGAL-ETHICS 2026-12-01 (2)); nothing person-linked syncs or publishes.
 - Run the Hub's network features at high rates (CourtListener/GDELT throttle: GDELT = 1 request / 5 s, handled by `GDELTThrottle`).
 - Kill the owner's running Hub without telling them; their ledger is real data.
 
