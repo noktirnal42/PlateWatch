@@ -1,0 +1,122 @@
+import XCTest
+@testable import AccountabilityKit
+import PlateKit
+
+/// Intake → deduplication → proposed link → human review. Nothing here may auto-confirm or publish.
+final class LinkReviewTests: XCTestCase {
+    private let roster = SourceCitation(sourceType: .agencyRoster, url: URL(string: "https://pd.example.gov/roster"),
+                                        retrievedAt: Date(), excerptHashSHA256: "aaa")
+    private let rosterB = SourceCitation(sourceType: .openDataPortal, url: URL(string: "https://data.example.gov/fleet"),
+                                         retrievedAt: Date(), excerptHashSHA256: "bbb")
+    private let foia = SourceCitation(sourceType: .foiaRelease, retrievedAt: Date())
+
+    private func ledgerWithJane() throws -> (RecordsLedger, OfficialProfile) {
+        var ledger = RecordsLedger()
+        let jane = try ledger.addProfile(name: "Jane Doe", role: "Officer", citation: roster)
+        return (ledger, jane)
+    }
+
+    func testProposingTheSameLinkTwiceMergesCitationsInsteadOfDuplicating() throws {
+        var (ledger, jane) = try ledgerWithJane()
+        let first = try ledger.proposeLink(profileID: jane.id, unitNumber: "D-756", agencyKey: "example-pd", confidence: 0.4, citation: roster)
+        let second = try ledger.proposeLink(profileID: jane.id, unitNumber: "d756", agencyKey: "EXAMPLE-PD", confidence: 0.5, citation: rosterB)
+        XCTAssertEqual(ledger.links.count, 1)
+        XCTAssertEqual(first.id, second.id)
+        XCTAssertEqual(ledger.links[0].citations.count, 2, "the second source is kept as corroboration")
+        XCTAssertEqual(ledger.links[0].confidence, 0.5, accuracy: 0.0001)
+        // Re-proposing from a source already cited adds nothing.
+        _ = try ledger.proposeLink(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: roster)
+        XCTAssertEqual(ledger.links[0].citations.count, 2)
+        XCTAssertFalse(ledger.links[0].canPublish)
+    }
+
+    func testRejectionIsRetainedAndBlocksReproposalAndConfirmation() throws {
+        var (ledger, jane) = try ledgerWithJane()
+        let link = try ledger.proposeLink(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: roster)
+        try ledger.rejectLink(id: link.id, reason: "Roster is from 2019; officer had transferred")
+        XCTAssertEqual(ledger.links.count, 1, "rejected links are kept, with their citations, not deleted")
+        XCTAssertEqual(ledger.links[0].rejection?.reason, "Roster is from 2019; officer had transferred")
+        XCTAssertEqual(ledger.links[0].citations.count, 1)
+        XCTAssertTrue(ledger.pendingLinks.isEmpty)
+        XCTAssertThrowsError(try ledger.proposeLink(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: rosterB)) {
+            XCTAssertEqual($0 as? RecordsLedger.PeopleError, .linkRejected)
+        }
+        XCTAssertThrowsError(try ledger.confirmLink(id: link.id, citation: foia)) {
+            XCTAssertEqual($0 as? RecordsLedger.PeopleError, .linkRejected)
+        }
+        XCTAssertThrowsError(try ledger.rejectLink(id: link.id, reason: "  "), "a reason is required")
+        try ledger.reopenLink(id: link.id)
+        XCTAssertEqual(ledger.pendingLinks.count, 1)
+        try ledger.confirmLink(id: link.id, citation: foia)
+        XCTAssertTrue(ledger.links[0].canPublish)
+    }
+
+    func testRejectingOrRevokingAConfirmedLinkWithdrawsItFromTheIndex() throws {
+        var (ledger, jane) = try ledgerWithJane()
+        let link = try ledger.proposeLink(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: roster)
+        try ledger.confirmLink(id: link.id, citation: foia)
+        XCTAssertEqual(UnitRecordsIndex(ledger: ledger).records(forUnit: "D756", agencyKey: "example-pd").officials.count, 1)
+
+        try ledger.revokeLink(id: link.id, reason: "FOIA release misread")
+        XCTAssertTrue(UnitRecordsIndex(ledger: ledger).records(forUnit: "D756", agencyKey: "example-pd").officials.isEmpty)
+        XCTAssertEqual(ledger.links[0].citations.count, 2, "history is retained")
+        XCTAssertLessThan(ledger.links[0].confidence, 1)
+        XCTAssertEqual(ledger.pendingLinks.count, 1, "a revoked link goes back to review")
+
+        try ledger.confirmLink(id: link.id, citation: foia)
+        try ledger.rejectLink(id: link.id, reason: "wrong person")
+        XCTAssertTrue(UnitRecordsIndex(ledger: ledger).records(forUnit: "D756", agencyKey: "example-pd").officials.isEmpty)
+        XCTAssertFalse(ledger.links[0].canPublish)
+    }
+
+    func testConflictingClaimsForOneUnitAreFlaggedNotResolved() throws {
+        var (ledger, jane) = try ledgerWithJane()
+        let john = try ledger.addProfile(name: "John Roe", role: "Officer", citation: roster)
+        let a = try ledger.proposeLink(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: roster)
+        let b = try ledger.proposeLink(profileID: john.id, unitNumber: "D756", agencyKey: "example-pd", citation: rosterB)
+        _ = try ledger.proposeLink(profileID: john.id, unitNumber: "D756", agencyKey: "other-pd", citation: rosterB)
+        XCTAssertEqual(ledger.links.count, 3)
+        XCTAssertEqual(ledger.linkConflicts(for: a.id).map(\.id), [b.id], "same unit and agency, different official")
+        try ledger.rejectLink(id: b.id, reason: "x")
+        XCTAssertTrue(ledger.linkConflicts(for: a.id).isEmpty, "a rejected claim no longer conflicts")
+    }
+
+    func testResearchIntakeProposesOnlyAndReportsWhatItDid() throws {
+        var (ledger, jane) = try ledgerWithJane()
+        let rejected = try ledger.proposeLink(profileID: jane.id, unitNumber: "D1", agencyKey: "example-pd", citation: roster)
+        try ledger.rejectLink(id: rejected.id, reason: "no")
+        let proposals: [ResearchLinkProposal] = [
+            .init(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: rosterB, confidence: 0.99),
+            .init(profileID: jane.id, unitNumber: "D-756", agencyKey: "example-pd", citation: roster, confidence: 0.3), // same link, new source
+            .init(profileID: jane.id, unitNumber: "D1", agencyKey: "example-pd", citation: rosterB),                    // previously rejected
+            .init(profileID: UUID(), unitNumber: "D2", agencyKey: "example-pd", citation: rosterB),                     // unknown official
+            .init(profileID: jane.id, unitNumber: "D3", agencyKey: "example-pd", citation: SourceCitation(sourceType: .communityVerified)),
+            .init(profileID: jane.id, unitNumber: "D4", agencyKey: "  ", citation: rosterB),                            // no agency
+            .init(profileID: jane.id, unitNumber: "---", agencyKey: "example-pd", citation: rosterB),                   // no unit
+        ]
+        let report = ledger.ingest(proposals)
+        XCTAssertEqual(report.proposed, 1)
+        XCTAssertEqual(report.merged, 1)
+        XCTAssertEqual(report.skippedRejected, 1)
+        XCTAssertEqual(report.invalid, 4)
+        let d756 = try XCTUnwrap(ledger.links.first { $0.unitNumber.contains("756") })
+        XCTAssertEqual(d756.citations.count, 2)
+        XCTAssertLessThanOrEqual(d756.confidence, ResearchLinkProposal.confidenceCeiling, "automation cannot claim high confidence")
+        XCTAssertTrue(ledger.links.allSatisfy { !$0.canPublish }, "intake never confirms")
+        // Idempotent: running the same batch again changes nothing.
+        let again = ledger.ingest(proposals)
+        XCTAssertEqual(again.proposed, 0)
+        XCTAssertEqual(ledger.links.count, 2)
+    }
+
+    func testLedgerWrittenBeforeRejectionFieldStillDecodes() throws {
+        var (ledger, jane) = try ledgerWithJane()
+        _ = try ledger.proposeLink(profileID: jane.id, unitNumber: "D756", agencyKey: "example-pd", citation: roster)
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ledger)) as! [String: Any]
+        var links = object["links"] as! [[String: Any]]
+        links[0].removeValue(forKey: "rejection")
+        object["links"] = links
+        let decoded = try JSONDecoder().decode(RecordsLedger.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(decoded.links[0].rejection)
+    }
+}

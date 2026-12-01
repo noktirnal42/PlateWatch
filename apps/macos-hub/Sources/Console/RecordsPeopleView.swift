@@ -20,12 +20,14 @@ struct RecordsPeopleView: View {
     @State private var importing = false
     @State private var search = ""
     @State private var addType: SourceCitation.SourceType = .agencyRoster
+    @State private var reviewReason = ""
 
     private var profile: OfficialProfile? { workspace.ledger.profiles.first { $0.id == selected } }
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             ScrollView { VStack(alignment: .leading, spacing: 8) {
+                if !workspace.ledger.pendingLinks.isEmpty { GroupBox("Proposed links awaiting review") { linkQueue } }
                 GroupBox("Add an official (public capacity)") { addForm }
                 List(workspace.ledger.profiles, selection: $selected) { p in
                     VStack(alignment: .leading) { Text(p.name).fontWeight(.medium); Text(p.role).font(.caption).foregroundStyle(.secondary) }.tag(p.id)
@@ -84,7 +86,7 @@ struct RecordsPeopleView: View {
                         ForEach(links) { l in
                             HStack {
                                 Text("\(l.unitNumber) · \(l.agencyKey ?? "?")")
-                                Text(l.canPublish ? "confirmed" : "inferred \(Int(l.confidence * 100))% — hidden").font(.caption)
+                                Text(l.rejection != nil ? "rejected" : l.canPublish ? "confirmed" : "inferred \(Int(l.confidence * 100))% — hidden").font(.caption)
                                     .foregroundStyle(l.canPublish ? .green : .orange)
                                 if !l.canPublish {
                                     TextField("External source URL", text: $confirmURL).frame(width: 220)
@@ -92,10 +94,17 @@ struct RecordsPeopleView: View {
                                         ForEach([SourceCitation.SourceType.agencyRoster, .foiaRelease, .openDataPortal, .officialPost], id: \.self) { Text($0.rawValue).tag($0) }
                                     }.labelsHidden().frame(width: 130)
                                     Button("Confirm") { confirm(l) }.disabled(confirmURL.isEmpty)
+                                    Button("Reject") { reject(l) }
+                                }
+                                if l.canPublish { Button("Revoke") { revoke(l) } }
+                                if l.rejection != nil {
+                                    Text("rejected: \(l.rejection?.reason ?? "")").font(.caption).foregroundStyle(.red)
+                                    Button("Reopen") { try? workspace.ledger.reopenLink(id: l.id) }
                                 }
                             }
                         }
                         HStack {
+                            TextField("Reason (required to reject or revoke)", text: $reviewReason).frame(width: 220)
                             TextField("Unit no.", text: $unit).frame(width: 90)
                             TextField("Agency key (as recognised)", text: $agencyKey).frame(width: 190)
                             TextField("Source URL", text: $linkURL)
@@ -136,6 +145,40 @@ struct RecordsPeopleView: View {
                                              citation: SourceCitation(sourceType: .agencyRoster, url: url, retrievedAt: Date()))
             unit = ""; linkURL = ""; message = ""
         } catch { message = "\(error)" }
+    }
+
+    @ViewBuilder private var linkQueue: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Each is an inference from the cited source and is never shown next to a vehicle until you confirm it with an external citation (open the official below).")
+                .font(.caption2).foregroundStyle(.secondary)
+            ForEach(workspace.ledger.pendingLinks.prefix(10)) { l in
+                let who = workspace.ledger.profiles.first { $0.id == l.officialID }?.name ?? "?"
+                let clash = workspace.ledger.linkConflicts(for: l.id)
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(who) → unit \(l.unitNumber) · \(l.agencyKey ?? "?")").font(.caption).lineLimit(1)
+                        Text("\(Int(l.confidence * 100))% · \(l.citations.count) source\(l.citations.count == 1 ? "" : "s")")
+                            .font(.caption2).foregroundStyle(.secondary)
+                        if !clash.isEmpty { Text("⚠︎ \(clash.count) other official(s) claimed for this unit").font(.caption2).foregroundStyle(.orange) }
+                    }
+                    Spacer()
+                    Button("Open") { selected = l.officialID }.controlSize(.small)
+                    Button("Reject") { reject(l) }.controlSize(.small)
+                }
+            }
+            if workspace.ledger.pendingLinks.count > 10 { Text("…and \(workspace.ledger.pendingLinks.count - 10) more").font(.caption2) }
+            if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.red) }
+        }.padding(4)
+    }
+
+    private func reject(_ l: PersonLink) {
+        do { try workspace.ledger.rejectLink(id: l.id, reason: reviewReason); reviewReason = ""; message = "" }
+        catch { message = "Enter a reason in the field beside Propose link to reject." }
+    }
+
+    private func revoke(_ l: PersonLink) {
+        do { try workspace.ledger.revokeLink(id: l.id, reason: reviewReason); reviewReason = ""; message = "" }
+        catch { message = "Enter a reason to revoke." }
     }
 
     private func confirm(_ l: PersonLink) {

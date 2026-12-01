@@ -234,3 +234,20 @@ Feed politeness and resilience (2026-10-30): refreshes send `If-None-Match` / `I
 suggested-feeds sheet states plainly what is kept locally and that reuse of publisher text is governed by the publisher's terms; it is not
 a licence statement.
 
+
+## Review-to-link flow (2026-12-01)
+
+Research and import findings reach people only through one queue: `RecordsLedger.ingest([ResearchLinkProposal])` →
+pending `PersonLink` → human decision in Hub → People ("Proposed links awaiting review").
+
+- **Intake never confirms or publishes.** Automated confidence is capped at 0.6; a community-only citation is invalid.
+- **Deduplication.** The same official + unit + agency (case/punctuation-insensitive) is one link; a new source is added as
+  corroboration, an identical source adds nothing, and re-running a batch changes nothing.
+- **Rejection is retained.** `rejectLink` needs a reason, keeps the link and its citations, and blocks both re-proposal and
+  confirmation until the reviewer reopens it. `revokeLink` withdraws a confirmed link (correction) and returns it to review.
+- **Conflicts are flagged, not resolved.** `linkConflicts(for:)` lists other live claims on the same unit and agency by a
+  different official; the queue shows a warning.
+- Old ledgers without the `rejection` field still decode. `UnitRecordsIndex` still shows only confirmed, unrejected links.
+
+Tests: `LinkReviewTests` (6). Not yet done: wiring agent/NVIDIA research output into `ingest`, a persisted reviewer audit
+trail, and live second-person moderation of links.

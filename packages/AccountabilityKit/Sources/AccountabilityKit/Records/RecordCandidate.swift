@@ -144,7 +144,10 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
 // MARK: - People: profiles, unit links, record attachment (all explicit human steps, all cited)
 
 public extension RecordsLedger {
-    enum PeopleError: Error, Equatable { case unknownProfile, unknownLink, unknownIncident, communityCitationOnly }
+    enum PeopleError: Error, Equatable {
+        case unknownProfile, unknownLink, unknownIncident, communityCitationOnly
+        case linkRejected, invalidLink, reasonRequired
+    }
 
     /// Adds an official **in their public capacity**; the citation (e.g. the agency's published roster page) is mandatory.
     @discardableResult
@@ -155,21 +158,78 @@ public extension RecordsLedger {
         return profile
     }
 
-    /// Records a *suggested* unit↔person link: confidence below 1, never shown until confirmed.
+    /// Records a *suggested* unit↔person link: confidence below 1, never shown until confirmed. The same claim (official,
+    /// unit and agency, compared ignoring case and punctuation) is never stored twice: a new source is added to the
+    /// existing link as corroboration. A claim a reviewer rejected throws `linkRejected` until it is reopened.
     @discardableResult
     mutating func proposeLink(profileID: OfficialProfile.ID, unitNumber: String, agencyKey: String,
                               confidence: Double = 0.5, citation: SourceCitation) throws -> PersonLink {
         guard profiles.contains(where: { $0.id == profileID }) else { throw PeopleError.unknownProfile }
+        let unit = UnitRecordsIndex.normalise(unitNumber), agency = UnitRecordsIndex.normalise(agencyKey)
+        guard !unit.isEmpty, !agency.isEmpty else { throw PeopleError.invalidLink }
+        let capped = min(confidence, 0.95)
+        if let i = links.firstIndex(where: { Self.sameClaim($0, profileID, unit, agency) }) {
+            guard links[i].rejection == nil else { throw PeopleError.linkRejected }
+            if !links[i].citations.contains(where: { Self.sameSource($0, citation) }) { links[i].citations.append(citation) }
+            if !links[i].isModeratorConfirmed { links[i].confidence = max(links[i].confidence, capped) }
+            return links[i]
+        }
         let link = try PersonLink(officialID: profileID, unitNumber: unitNumber, agencyKey: agencyKey,
-                                  confidence: min(confidence, 0.95), citations: [citation])
+                                  confidence: capped, citations: [citation])
         links.append(link)
         return link
     }
 
-    /// Confirms a link with an additional **external** citation (a roster, a FOIA release…). A community claim cannot.
+    private static func sameClaim(_ l: PersonLink, _ profile: OfficialProfile.ID, _ unit: String, _ agency: String) -> Bool {
+        l.officialID == profile && UnitRecordsIndex.normalise(l.unitNumber) == unit
+            && UnitRecordsIndex.normalise(l.agencyKey ?? "") == agency
+    }
+
+    private static func sameSource(_ a: SourceCitation, _ b: SourceCitation) -> Bool {
+        a.sourceType == b.sourceType && a.url == b.url && a.excerptHashSHA256 == b.excerptHashSHA256
+    }
+
+    /// Confirms a link with an additional **external** citation (a roster, a FOIA release…). A community claim cannot,
+    /// and neither can a link a reviewer rejected (reopen it first).
     mutating func confirmLink(id: PersonLink.ID, citation: SourceCitation) throws {
         guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        guard links[i].rejection == nil else { throw PeopleError.linkRejected }
         try links[i].moderatorConfirm(additionalCitation: citation)
+    }
+
+    /// Rejects a proposed or confirmed link. The link and its citations are retained so the claim is not proposed again.
+    mutating func rejectLink(id: PersonLink.ID, reason: String, at date: Date = Date()) throws {
+        let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reason.isEmpty else { throw PeopleError.reasonRequired }
+        guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        links[i].reject(reason: reason, at: date)
+    }
+
+    /// Puts a rejected link back in review (it is not confirmed).
+    mutating func reopenLink(id: PersonLink.ID) throws {
+        guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        links[i].reopen()
+    }
+
+    /// Withdraws a confirmed link from every surface and returns it to review, keeping its citations.
+    mutating func revokeLink(id: PersonLink.ID, reason: String) throws {
+        guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PeopleError.reasonRequired }
+        guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        links[i].revokeConfirmation()
+    }
+
+    /// Links awaiting a human decision.
+    var pendingLinks: [PersonLink] { links.filter(\.isPending) }
+
+    /// Other live (not rejected) claims on the same unit and agency by a *different* official. Units are sometimes shared,
+    /// so this flags rather than resolves: a reviewer decides.
+    func linkConflicts(for id: PersonLink.ID) -> [PersonLink] {
+        guard let l = links.first(where: { $0.id == id }) else { return [] }
+        let unit = UnitRecordsIndex.normalise(l.unitNumber), agency = UnitRecordsIndex.normalise(l.agencyKey ?? "")
+        return links.filter {
+            $0.id != l.id && $0.officialID != l.officialID && $0.rejection == nil
+                && UnitRecordsIndex.normalise($0.unitNumber) == unit && UnitRecordsIndex.normalise($0.agencyKey ?? "") == agency
+        }
     }
 
     /// Attaches an accepted record to a profile. The human chose the profile; nothing infers it.
