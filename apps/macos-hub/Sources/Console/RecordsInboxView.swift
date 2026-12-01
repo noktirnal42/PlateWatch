@@ -64,6 +64,10 @@ struct RecordsInboxView: View {
                     Text(item.title).font(.headline)
                     Text(item.detail).font(.callout).foregroundStyle(.secondary)
                     if let url = item.url { Link("Open the cited source", destination: url).font(.callout) }
+                    if let lead = workspace.lead(forInboxItem: item) {
+                        Label("Research lead for \(lead.name): \(lead.reason) (\(Int(lead.strength * 100))%). A lead is a suggestion, not evidence.", systemImage: "magnifyingglass")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                     Divider()
                     TextField(item.kind == .link ? "Reason (required to reject)" : "Reason (optional)", text: $reason)
                     HStack {
@@ -73,9 +77,14 @@ struct RecordsInboxView: View {
                         case .source:
                             Button("Reviewed", systemImage: "checkmark") { decide(.accept, item) }
                                 .keyboardShortcut(.return, modifiers: .command)
-                        case .record, .roster:
-                            Button("Accept", systemImage: "checkmark") { decide(.accept, item) }
+                        case .record, .roster, .officer:
+                            Button(item.kind == .officer ? "Start file" : "Accept", systemImage: "checkmark") { decide(.accept, item) }
                                 .keyboardShortcut(.return, modifiers: .command)
+                            if let lead = workspace.lead(forInboxItem: item), item.kind == .record {
+                                Button("Accept & attach to \(lead.name)", systemImage: "person.badge.plus") {
+                                    workspace.acceptAndAttach(item, to: lead.profileID); selection = nil
+                                }.help("You are choosing this person: check the docket's parties and court first.")
+                            }
                         }
                         if item.kind != .source {
                             Button("Reject", systemImage: "xmark", role: .destructive) { decide(.reject(reason: reason), item) }
@@ -96,10 +105,10 @@ struct RecordsInboxView: View {
     }
 
     private static func name(_ k: ReviewInbox.Kind) -> String {
-        switch k { case .link: "Links"; case .source: "Sources"; case .record: "Records"; case .roster: "Roster" }
+        switch k { case .link: "Links"; case .source: "Sources"; case .record: "Records"; case .roster: "Roster"; case .officer: "Officers" }
     }
     private static func icon(_ k: ReviewInbox.Kind) -> String {
-        switch k { case .link: "link"; case .source: "exclamationmark.arrow.triangle.2.circlepath"; case .record: "doc.text"; case .roster: "person.text.rectangle" }
+        switch k { case .link: "link"; case .source: "exclamationmark.arrow.triangle.2.circlepath"; case .record: "doc.text"; case .roster: "person.text.rectangle"; case .officer: "person.badge.shield.checkmark" }
     }
     private static func hint(_ k: ReviewInbox.Kind) -> String {
         switch k {
@@ -107,6 +116,7 @@ struct RecordsInboxView: View {
         case .source: "Re-read the page. If the cited fact still holds, mark it reviewed; if not, fix or remove the record."
         case .record: "Accepting stores the cited record. It is not attached to any person until you choose one in People."
         case .roster: "Accepting creates a cited profile, and a hidden proposed link when the row names a unit."
+        case .officer: "A named individual defendant in a case you watch. Accept only if they are a public official acting in that capacity: it starts a cited file and attaches the case. Plaintiffs and organisations are never proposed."
         }
     }
 }

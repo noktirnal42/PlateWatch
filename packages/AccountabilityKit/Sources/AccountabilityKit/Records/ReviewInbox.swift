@@ -8,7 +8,7 @@ import PlateKit
 /// Decisions go through the same cited, audited paths as the individual tabs. The inbox deliberately cannot confirm a link
 /// (that needs an external citation chosen by a person) or choose which official a record belongs to.
 public struct ReviewInbox: Sendable, Equatable {
-    public enum Kind: String, Sendable, CaseIterable { case link, source, record, roster }
+    public enum Kind: String, Sendable, CaseIterable { case link, source, record, roster, officer }
 
     public struct Item: Sendable, Identifiable, Hashable {
         public var id: String
@@ -66,6 +66,13 @@ public struct ReviewInbox: Sendable, Equatable {
                             detail: r.agencyName + (r.unitNumber.map { " · unit \($0)" } ?? ""),
                             sourceHost: r.citation.url?.host, flagged: false, url: r.citation.url, officialID: nil))
         }
+        for o in ledger.pendingOfficerProposals {
+            let caseRef = ledger.incidents.first { $0.id == o.incidentID }?.reference ?? "a watched case"
+            out.append(Item(id: "officer:\(o.id)", kind: .officer, title: "Possible officer: \(o.name)",
+                            detail: "\(o.partyRole) in \(caseRef)" + (o.evidence.isEmpty ? "" : " · \(o.evidence)"),
+                            sourceHost: ledger.incidents.first { $0.id == o.incidentID }?.citations.first?.url?.host, flagged: false,
+                            url: ledger.incidents.first { $0.id == o.incidentID }?.citations.first?.url, officialID: nil))
+        }
         return ReviewInbox(items: out)
     }
 
@@ -92,6 +99,12 @@ public struct ReviewInbox: Sendable, Equatable {
             case .accept: try ledger.accept(candidateID: id, subject: nil, agencyID: nil)
             case .reject:
                 if let i = ledger.candidates.firstIndex(where: { $0.id == id }) { ledger.candidates[i].reject() }
+            }
+        case .officer:
+            guard let id = UUID(uuidString: raw), ledger.pendingOfficerProposals.contains(where: { $0.id == id }) else { throw InboxError.alreadyHandled }
+            switch action {
+            case .accept: try ledger.startFile(from: id)
+            case .reject: try ledger.dismissOfficerProposal(id: id)
             }
         case .roster:
             guard let id = UUID(uuidString: raw), ledger.pendingRoster.contains(where: { $0.id == id }) else { throw InboxError.alreadyHandled }

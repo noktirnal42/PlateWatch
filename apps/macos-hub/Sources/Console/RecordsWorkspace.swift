@@ -1,4 +1,6 @@
 import AccountabilityKit
+import AppKit
+import CryptoKit
 import FeedIngest
 import Foundation
 import Observation
@@ -58,11 +60,143 @@ final class RecordsWorkspace {
     static let shared = RecordsWorkspace()
 
     var tracker: FOIATracker { didSet { save(tracker, trackerStore) } }
-    var ledger: RecordsLedger { didSet { save(ledger, ledgerStore) } }
+    var ledger: RecordsLedger {
+        didSet {
+            save(ledger, ledgerStore)
+            // A newly entered official is researched automatically (court dockets today). Only their name, as entered, is sent.
+            if autoResearchOfficials {
+                let known = Set(oldValue.profiles.map(\.id))
+                if ledger.profiles.contains(where: { !known.contains($0.id) }) { Task { @MainActor [weak self] in await self?.researchDueOfficials() } }
+                // A case that gains an officer (attached by a person or by case identification) has its public documents filed on that officer.
+                let before = Dictionary(oldValue.incidents.map { ($0.id, $0.subjectID) }, uniquingKeysWith: { a, _ in a })
+                for incident in ledger.incidents where incident.subjectID != nil && (before[incident.id] ?? nil) != incident.subjectID {
+                    let id = incident.id
+                    Task { @MainActor [weak self] in await self?.collectArtifacts(forIncident: id) }
+                }
+                let knownIncidents = Set(oldValue.incidents.map(\.id))
+                for incident in ledger.incidents where incident.kind == .lawsuit && !knownIncidents.contains(incident.id) {
+                    let id = incident.id
+                    Task { @MainActor [weak self] in await self?.identifyOfficers(inIncident: id) }
+                }
+            }
+        }
+    }
     var budget: PacerBudget { didSet { save(budget, budgetStore) } }
     var rss: RSSLibrary { didSet { save(rss, rssStore) } }
     var sourceWatch: SourceWatchLog { didSet { save(sourceWatch, watchStore) } }
     private(set) var checkingSources = false
+    /// Research officials automatically when they are entered and weekly after (on by default; off = only the Research button).
+    var autoResearchOfficials: Bool = UserDefaults.standard.object(forKey: "hubRecords_autoResearch") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoResearchOfficials, forKey: "hubRecords_autoResearch") }
+    }
+    private(set) var researching: Set<UUID> = []
+    private(set) var lastResearchNote = ""
+
+    /// Researches one official now (court dockets). New dockets land in the Inbox as pending candidates with leads.
+    func researchOfficial(_ id: UUID) async {
+        guard let profile = ledger.profiles.first(where: { $0.id == id }), !researching.contains(id) else { return }
+        researching.insert(id); defer { researching.remove(id) }
+        let token = RecordsCredentials.read(.courtListenerToken)
+        do {
+            var l = ledger
+            let r = try await OfficialResearcher(court: CourtListenerClient(token: token)).research(profile, ledger: &l)
+            // Merge only what research touched, in case the ledger changed while the request was in flight.
+            ledger.leads = l.leads; ledger.researchedAt = l.researchedAt
+            for c in l.candidates where !ledger.candidates.contains(where: { RecordsLedger.key($0) == RecordsLedger.key(c) }) { ledger.candidates.append(c) }
+            for incident in ledger.incidents where incident.subjectID == id && incident.kind == .lawsuit { await collectArtifacts(forIncident: incident.id) }
+            // Websites, news and photos: unverified findings filed on the official's page.
+            var providers: [FindingProvider] = [WikipediaProvider(), GDELTNewsProvider(), LocalNewsProvider(items: rss.items)]
+            providers.append(BraveSearchProvider(apiKey: SourceCredentials.key(for: "brave-search")))
+            var l2 = ledger
+            let f = (try? await OfficialFindingsResearcher(providers: providers).research(profile, ledger: &l2)) ?? FindingsReport()
+            ledger.findings = l2.findings
+            lastResearchNote = "\(profile.name): \(r.found) docket(s) found, \(r.newCandidates) new in the Inbox; \(f.added) new website/news/photo finding(s) awaiting your confirmation."
+        } catch {
+            lastResearchNote = "\(profile.name): court search failed (\(error)). It will be retried."
+        }
+    }
+
+    /// Files the case's public documents and exhibits (links) on the attached officer's file.
+    func collectArtifacts(forIncident id: UUID) async {
+        guard let incident = ledger.incidents.first(where: { $0.id == id }), incident.subjectID != nil else { return }
+        var l = ledger
+        let token = RecordsCredentials.read(.courtListenerToken)
+        guard let r = try? await CaseArtifactCollector(court: CourtListenerClient(token: token)).collect(for: incident, into: &l), r.added > 0 else { return }
+        ledger.artifacts = l.artifacts
+        lastResearchNote = "Case \(incident.reference): \(r.added) document(s)/exhibit(s) filed on the officer's page."
+    }
+
+    // MARK: Local copies of court documents (court archive PDFs only)
+
+    private var artifactDirectory: URL { directory.appendingPathComponent("artifacts", isDirectory: true) }
+
+    func localURL(for a: OfficialArtifact) -> URL? { a.localFileName.map { artifactDirectory.appendingPathComponent($0) } }
+
+    /// Opens the saved copy if there is one, otherwise the public source in the default browser.
+    func open(_ a: OfficialArtifact) { NSWorkspace.shared.open(localURL(for: a).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } ?? a.url) }
+
+    /// Saves a local copy of a court archive PDF (https, court archive host only, ≤25 MB, must be a PDF) with its SHA-256.
+    func saveCopy(_ id: UUID) async {
+        guard let i = ledger.artifacts.firstIndex(where: { $0.id == id }), OfficialArtifact.isSavable(ledger.artifacts[i].url) else {
+            lastResearchNote = "This document is a link only (it is not an archived PDF)."; return
+        }
+        var request = URLRequest(url: ledger.artifacts[i].url)
+        request.setValue(FeedRunner.userAgent, forHTTPHeaderField: "User-Agent"); request.timeoutInterval = 60
+        do {
+            let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            guard data.count <= OfficialArtifact.maxCopyBytes, data.prefix(5) == Data("%PDF-".utf8) else { throw URLError(.cannotParseResponse) }
+            try FileManager.default.createDirectory(at: artifactDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            let name = "\(ledger.artifacts[i].id.uuidString).pdf"
+            let url = artifactDirectory.appendingPathComponent(name)
+            try data.write(to: url, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            ledger.artifacts[i].recordCopy(fileName: name, sha256: hash, bytes: data.count)
+            lastResearchNote = "Saved a copy of “\(ledger.artifacts[i].title)” (\(data.count / 1024) KB)."
+        } catch {
+            lastResearchNote = "Could not save a copy (the court archive may block automated downloads): open the source instead."
+        }
+    }
+
+    /// Identifies the officers in a watched (accepted) lawsuit: parties from CourtListener when a token is stored, otherwise full-named
+    /// defendants in the case caption. Files start automatically only on a unique roster match; everyone else goes to the Inbox.
+    func identifyOfficers(inIncident id: UUID) async {
+        guard let incident = ledger.incidents.first(where: { $0.id == id }), incident.kind == .lawsuit else { return }
+        var parties: [CaseParty] = []
+        if let url = incident.citations.first?.url, let docket = CaseOfficerFinder.docketID(from: url),
+           let token = RecordsCredentials.read(.courtListenerToken), !token.isEmpty {
+            parties = (try? await CourtListenerClient(token: token).parties(docketID: docket)) ?? []
+        }
+        if parties.isEmpty,
+           let c = ledger.candidates.first(where: { $0.review == .accepted && $0.kind == incident.kind && $0.reference == incident.reference }),
+           let caption = c.excerpt.components(separatedBy: " — ").first {
+            parties = CaseOfficerFinder.defendantsFromCaption(caption).map { CaseParty(name: $0, role: "Defendant") }
+        }
+        guard !parties.isEmpty else { return }
+        var l = ledger
+        let r = l.identifyOfficers(in: incident, parties: parties, roster: rosterNameIndex())
+        guard r.filesStarted + r.proposed + r.attached > 0 else { return }
+        ledger.profiles = l.profiles; ledger.incidents = l.incidents; ledger.officerProposals = l.officerProposals
+        lastResearchNote = "Case \(incident.reference): \(r.filesStarted) file(s) started, \(r.attached) attached to an existing file, \(r.proposed) proposed in the Inbox."
+    }
+
+    private func rosterNameIndex() -> RosterNameIndex {
+        var entries: [RosterNameIndex.Entry] = []
+        for (sourceID, snap) in rosterSnapshots {
+            guard let source = RosterCatalog.source(id: sourceID) else { continue }
+            for e in snap.entries { entries.append(.init(name: e.name, role: e.role, citation: snap.citation(for: e, source: source))) }
+        }
+        return RosterNameIndex(entries: entries)
+    }
+
+    /// Researches every official that is due (never researched, or not in the last week), one request at a time.
+    func researchDueOfficials() async {
+        for p in OfficialResearcher.due(in: ledger) {
+            await researchOfficial(p.id)
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
     /// Everything awaiting a human decision, derived from the ledger and the source watch.
     var inbox: ReviewInbox { ReviewInbox.build(ledger: ledger, watch: sourceWatch) }
     private var undoState: (label: String, ledger: RecordsLedger, watch: SourceWatchLog)?
@@ -74,6 +208,23 @@ final class RecordsWorkspace {
         try ReviewInbox.perform(action, on: item, ledger: &l, watch: &w)
         undoState = (item.kind == .source ? "review" : action == .accept ? "accept" : "reject", ledger, sourceWatch)
         ledger = l; sourceWatch = w
+    }
+
+    /// The research lead for an inbox record item, with the official's name.
+    func lead(forInboxItem item: ReviewInbox.Item) -> (profileID: UUID, name: String, reason: String, strength: Double)? {
+        guard item.kind == .record, let id = UUID(uuidString: String(item.id.dropFirst("record:".count))),
+              let c = ledger.candidates.first(where: { $0.id == id }), let lead = ledger.lead(for: c),
+              let p = ledger.profiles.first(where: { $0.id == lead.profileID }) else { return nil }
+        return (p.id, p.name, lead.reason, lead.strength)
+    }
+
+    /// One human step: accept the record and attach it to the chosen official. Undoable like other inbox decisions.
+    func acceptAndAttach(_ item: ReviewInbox.Item, to profileID: UUID) {
+        guard let id = UUID(uuidString: String(item.id.dropFirst("record:".count))) else { return }
+        var l = ledger
+        guard (try? l.acceptAndAttach(candidateID: id, to: profileID)) != nil else { return }
+        undoState = ("accept & attach", ledger, sourceWatch)
+        ledger = l
     }
 
     func undoLast() {
@@ -187,6 +338,7 @@ final class RecordsWorkspace {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.checkCitedSources()
+                if self.autoResearchOfficials { await self.researchDueOfficials() }
                 try? await Task.sleep(for: .seconds(6 * 3600))
             }
         }

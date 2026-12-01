@@ -72,6 +72,17 @@ struct RecordsPeopleView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(p.name).font(.title3.bold())
                 Text(p.role)
+                HStack {
+                    Button(workspace.researching.contains(p.id) ? "Researching…" : "Research now", systemImage: "magnifyingglass") {
+                        Task { await workspace.researchOfficial(p.id) }
+                    }.disabled(workspace.researching.contains(p.id))
+                    Text(workspace.ledger.researchedAt[p.id.uuidString].map { "Last researched \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not researched yet")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Automatic", isOn: Binding(get: { workspace.autoResearchOfficials }, set: { workspace.autoResearchOfficials = $0 }))
+                        .toggleStyle(.checkbox).font(.caption)
+                        .help("Search court dockets for officials when they are entered and weekly after. Sends only the name you entered to CourtListener. New dockets are added to the Inbox as pending leads.")
+                }
+                if !workspace.lastResearchNote.isEmpty { Text(workspace.lastResearchNote).font(.caption2).foregroundStyle(.secondary) }
                 if let pay = p.compensation, !pay.isEmpty {
                     GroupBox("Published pay\(p.compensationAsOf.map { " (\($0))" } ?? "")") {
                         VStack(alignment: .leading, spacing: 2) {
@@ -81,6 +92,66 @@ struct RecordsPeopleView: View {
                     }
                 }
                 ForEach(Array(p.citations.enumerated()), id: \.offset) { _, c in if let u = c.url { Link(u.absoluteString, destination: u).font(.caption) } }
+                ForEach(workspace.ledger.officerProposals.filter { $0.profileID == p.id && $0.status == .started }) { o in
+                    Label(o.evidence, systemImage: "doc.badge.gearshape").font(.caption2).foregroundStyle(.orange)
+                }
+                if !p.photos.isEmpty {
+                    GroupBox("Confirmed photos (linked, not stored)") {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(p.photos.enumerated()), id: \.offset) { _, ph in
+                                HStack { Link("photo", destination: ph.url).font(.caption); if let src = ph.citation.url { Link("source", destination: src).font(.caption) } }
+                            }
+                        }.padding(4)
+                    }
+                }
+                let docs = workspace.ledger.artifacts(for: p.id)
+                let pages = workspace.ledger.fileContents(for: p.id).pages
+                if !docs.isEmpty || !pages.isEmpty {
+                    GroupBox("Documents & exhibits (\(docs.count))\(pages.isEmpty ? "" : " · \(pages.count) confirmed page(s)")") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(docs.prefix(40)) { a in
+                                HStack {
+                                    Image(systemName: a.kind == .exhibit ? "paperclip" : "doc.text").foregroundStyle(.secondary).frame(width: 16)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(a.title).font(.caption).lineLimit(2)
+                                        Text([a.kind.rawValue, a.pageCount.map { "\($0) p." }, a.hasLocalCopy ? "copy saved" : nil].compactMap { $0 }.joined(separator: " · "))
+                                            .font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Button("Open") { workspace.open(a) }.controlSize(.small)
+                                    if OfficialArtifact.isSavable(a.url), !a.hasLocalCopy {
+                                        Button("Save copy") { Task { await workspace.saveCopy(a.id) } }.controlSize(.small)
+                                    }
+                                }
+                            }
+                            if docs.count > 40 { Text("…and \(docs.count - 40) more").font(.caption2) }
+                            ForEach(pages.prefix(10)) { f in Link("\(f.title) (\(f.url.host ?? ""))", destination: f.url).font(.caption) }
+                            Text("Public court filings, linked to their source. A saved copy is kept on this Mac only.").font(.caption2).foregroundStyle(.secondary)
+                        }.padding(4)
+                    }
+                }
+                let found = workspace.ledger.unverifiedFindings(for: p.id)
+                if !found.isEmpty {
+                    GroupBox("Found automatically — unverified (\(found.count))") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Each came from the cited source below. A name match can be a namesake: open it, check it is the same person, then confirm. Confirmed photos and pages become part of this file.")
+                                .font(.caption2).foregroundStyle(.secondary)
+                            ForEach(found.prefix(12)) { f in
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Link(f.title, destination: f.url).font(.caption).lineLimit(2)
+                                        Text("\(f.kind == .photo ? "photo" : "page") · \(f.url.host ?? "") · \(Int(f.strength * 100))%\(f.license.map { " · \($0)" } ?? "") — \(f.reason)")
+                                            .font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Button("Confirm") { try? workspace.ledger.confirmFinding(id: f.id) }.controlSize(.small)
+                                    Button("Dismiss") { try? workspace.ledger.dismissFinding(id: f.id) }.controlSize(.small)
+                                }
+                            }
+                            if found.count > 12 { Text("…and \(found.count - 12) more").font(.caption2) }
+                        }.padding(4)
+                    }
+                }
 
                 GroupBox("Unit links") {
                     VStack(alignment: .leading, spacing: 6) {

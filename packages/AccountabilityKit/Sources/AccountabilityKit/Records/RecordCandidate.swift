@@ -107,6 +107,16 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
     public var rosterCandidates: [RosterCandidate]
     /// Append-only history of decisions on unit links (who/what/why/source). Local only; holds no names or locations.
     public var audit: [LinkAuditEntry]
+    /// Suggestions from automated research (never links). See `OfficialResearcher`.
+    public var leads: [OfficialLead] = []
+    /// Websites and photos found automatically for officials; unverified until a person confirms them.
+    public var findings: [OfficialFinding] = []
+    /// Officers named in watched cases: files started from roster evidence, and individuals awaiting a person's decision.
+    public var officerProposals: [OfficerProposal] = []
+    /// Case documents and exhibits attached to officials' files (links, with optional local copies).
+    public var artifacts: [OfficialArtifact] = []
+    /// When each official (by profile id) was last researched successfully.
+    public var researchedAt: [String: Date] = [:]
 
     public static let maxAuditEntries = 5000
 
@@ -126,6 +136,11 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         links = try c.decodeIfPresent([PersonLink].self, forKey: .links) ?? []
         rosterCandidates = try c.decodeIfPresent([RosterCandidate].self, forKey: .rosterCandidates) ?? []
         audit = try c.decodeIfPresent([LinkAuditEntry].self, forKey: .audit) ?? []
+        leads = try c.decodeIfPresent([OfficialLead].self, forKey: .leads) ?? []
+        findings = try c.decodeIfPresent([OfficialFinding].self, forKey: .findings) ?? []
+        officerProposals = try c.decodeIfPresent([OfficerProposal].self, forKey: .officerProposals) ?? []
+        artifacts = try c.decodeIfPresent([OfficialArtifact].self, forKey: .artifacts) ?? []
+        researchedAt = try c.decodeIfPresent([String: Date].self, forKey: .researchedAt) ?? [:]
     }
 
     mutating func record(_ action: LinkAuditEntry.Action, link: PersonLink, reason: String? = nil, source: SourceCitation? = nil) {
@@ -145,7 +160,7 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         return added
     }
 
-    private static func key(_ c: RecordCandidate) -> String { "\(c.kind.rawValue)|\(c.reference)|\(c.citation.excerptHashSHA256 ?? "")" }
+    public static func key(_ c: RecordCandidate) -> String { "\(c.kind.rawValue)|\(c.reference)|\(c.citation.excerptHashSHA256 ?? "")" }
 
     public var pending: [RecordCandidate] { candidates.filter { $0.review == .pending } }
 
@@ -265,6 +280,9 @@ public extension RecordsLedger {
     mutating func removeProfile(id: OfficialProfile.ID) {
         for l in links where l.officialID == id { record(.removed, link: l, reason: "official removed") }
         profiles.removeAll { $0.id == id }
+        findings.removeAll { $0.profileID == id }
+        artifacts.removeAll { $0.profileID == id }
+        leads.removeAll { $0.profileID == id }
         links.removeAll { $0.officialID == id }
         for i in incidents.indices where incidents[i].subjectID == id { incidents[i].subjectID = nil }
     }

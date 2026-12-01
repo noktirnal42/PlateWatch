@@ -23,6 +23,9 @@ enum SourceCredentials {
     static var socrataToken: String? { key(for: socrataID) }
 
     static let providers: [Provider] = [
+        Provider(id: "brave-search", name: "Brave Search (optional, official research)",
+                 signupURL: URL(string: "https://brave.com/search/api/")!,
+                 note: "Optional. Lets automatic official research include general web results. Only the official's entered name and role are sent. Without it, research uses courts, Wikipedia, GDELT news and your followed feeds."),
         Provider(id: socrataID, name: "Socrata open-data portals (optional app token)",
                  signupURL: URL(string: "https://support.socrata.com/hc/en-us/articles/210138558-Generating-App-Tokens-and-API-Keys")!,
                  note: "Optional. Raises the request allowance for roster and camera-catalogue imports from Socrata portals (e.g. Austin, Seattle, NYC). Sent only to https /resource and /api endpoints. Imports work without it; add it if you see 429 throttling."),

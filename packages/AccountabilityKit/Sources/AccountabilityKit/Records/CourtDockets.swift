@@ -79,8 +79,8 @@ public struct CourtDocket: Sendable, Hashable, Codable {
 /// test when an operator wants to verify the current service contract.
 public struct CourtListenerClient: Sendable {
     public static let searchURL = URL(string: "https://www.courtlistener.com/api/rest/v4/search/")!
-    private let fetcher: HTTPFetching
-    private let token: String?
+    let fetcher: HTTPFetching
+    let token: String?
 
     public init(fetcher: HTTPFetching = URLSessionFetcher(), token: String? = nil) {
         self.fetcher = fetcher; self.token = token
