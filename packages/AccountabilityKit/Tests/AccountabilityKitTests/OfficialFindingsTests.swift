@@ -147,4 +147,68 @@ final class OfficialFindingsTests: XCTestCase {
         try ledger.confirmFinding(id: ledger.findings[0].id)
         XCTAssertEqual(ledger.profiles[0].citations.count, 2); XCTAssertTrue(ledger.profiles[0].photos.isEmpty)
     }
+
+    // MARK: free search provider (Tavily) behind the same web/social findings
+
+    private final class PostFetcher: HTTPFetching, @unchecked Sendable {
+        var requests: [URLRequest] = []; let body: String; let status: Int
+        init(_ body: String, status: Int = 200) { self.body = body; self.status = status }
+        func fetch(_ request: URLRequest) async throws -> (data: Data, status: Int) { requests.append(request); return (Data(body.utf8), status) }
+    }
+
+    private let tavilyBody = #"{"results":[{"title":"Chief Jane Doe | Springfield PD","url":"https://springfield.gov/police/chief","content":"Meet Jane Doe, Chief of Police.","score":0.9},{"title":"Jane Doe recipes","url":"https://food.example.com/j","content":"cooking","score":0.2},{"title":"Chief Jane Doe (@ChiefDoe) / X","url":"https://x.com/ChiefDoe","content":"Chief of Police, Springfield Police Department.","score":0.8}]}"#
+
+    func testTavilyIsCalledWithABearerKeyAndPostedQueryAndFeedsTheSameFilters() async throws {
+        let f = PostFetcher(tavilyBody)
+        let search = TavilyWebSearch(fetcher: f, apiKey: "tvly-KEY")
+        let web = try await WebFindingsProvider(search: search).findings(for: try jane(), now: now)
+        XCTAssertEqual(web.map(\.title), ["Chief Jane Doe | Springfield PD", "Chief Jane Doe (@ChiefDoe) / X"].filter { $0.contains("Springfield PD") || $0.contains("X") }, "off-topic results are dropped")
+        let req = f.requests[0]
+        XCTAssertEqual(req.httpMethod, "POST"); XCTAssertEqual(req.url?.host, "api.tavily.com"); XCTAssertEqual(req.url?.path, "/search")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer tvly-KEY")
+        let json = try JSONSerialization.jsonObject(with: req.httpBody!) as! [String: Any]
+        XCTAssertTrue((json["query"] as! String).contains("\"jane doe\""))
+        XCTAssertEqual(json["search_depth"] as? String, "basic"); XCTAssertLessThanOrEqual(json["max_results"] as! Int, 20)
+
+        let social = try await SocialFindingsProvider(search: TavilyWebSearch(fetcher: PostFetcher(tavilyBody), apiKey: "tvly-KEY")).findings(for: try jane(), now: now)
+        XCTAssertEqual(social.map(\.url.host!), ["x.com"], "only the social profile, via include_domains")
+        let g = PostFetcher(tavilyBody)
+        _ = try await SocialFindingsProvider(search: TavilyWebSearch(fetcher: g, apiKey: "tvly-KEY")).findings(for: try jane(), now: now)
+        let domains = (try JSONSerialization.jsonObject(with: g.requests[0].httpBody!) as! [String: Any])["include_domains"] as? [String]
+        XCTAssertTrue(Set(domains ?? []).isSuperset(of: ["x.com", "linkedin.com"]))
+    }
+
+    func testSelectionPrefersTheFreeProviderAndNoKeyMeansNoSearch() async throws {
+        XCTAssertNil(WebSearchSelector.make(braveKey: nil, tavilyKey: nil))
+        XCTAssertNil(WebSearchSelector.make(braveKey: " ", tavilyKey: ""))
+        XCTAssertTrue(WebSearchSelector.make(braveKey: "b", tavilyKey: nil) is BraveWebSearch)
+        XCTAssertTrue(WebSearchSelector.make(braveKey: "b", tavilyKey: "tvly-x") is TavilyWebSearch, "Tavily (free tier) is preferred")
+        // A failing search surfaces as a normal provider failure, not a crash.
+        let bad = PostFetcher("{}", status: 401)
+        do { _ = try await WebFindingsProvider(search: TavilyWebSearch(fetcher: bad, apiKey: "tvly-bad")).findings(for: try jane(), now: now); XCTFail() }
+        catch { XCTAssertEqual(error as? CourtClientError, .http(401)) }
+    }
+
+    func testSearXNGIsKeylessLocalOnlyAndPreferred() async throws {
+        let body = #"{"results":[{"title":"Chief Jane Doe | Springfield PD","url":"https://springfield.gov/police/chief","content":"Meet Jane Doe, Chief of Police."},{"title":"Chief Jane Doe (@ChiefDoe) / X","url":"https://x.com/ChiefDoe","content":"Chief of Police, Springfield Police Department."},{"title":"Cooking","url":"https://food.example.com/x","content":"recipes"}]}"#
+        let f = PostFetcher(body)
+        let search = try XCTUnwrap(SearXNGWebSearch(fetcher: f, baseURL: "http://127.0.0.1:8888"))
+        let web = try await WebFindingsProvider(search: search).findings(for: try jane(), now: now)
+        XCTAssertEqual(web.count, 2)
+        let u = f.requests[0].url!
+        XCTAssertEqual(u.host, "127.0.0.1"); XCTAssertEqual(u.path, "/search"); XCTAssertEqual(f.requests[0].httpMethod ?? "GET", "GET")
+        XCTAssertTrue(u.absoluteString.contains("format=json"))
+        XCTAssertNil(f.requests[0].value(forHTTPHeaderField: "Authorization"), "no key of any kind")
+        let g = PostFetcher(body)
+        let social = try await SocialFindingsProvider(search: try XCTUnwrap(SearXNGWebSearch(fetcher: g, baseURL: "http://localhost:8888/"))).findings(for: try jane(), now: now)
+        XCTAssertEqual(social.map(\.url.host!), ["x.com"])
+        XCTAssertTrue(g.requests[0].url!.absoluteString.lowercased().contains("site%3ax.com") || g.requests[0].url!.absoluteString.contains("site:x.com"), "domains become site: terms")
+
+        // Only the operator's own machine or LAN: never a public instance (it would receive the names).
+        for bad in ["https://searx.example.org", "http://8.8.8.8:8080", "http://example.com", "ftp://127.0.0.1", "not a url", ""] { XCTAssertNil(SearXNGWebSearch(baseURL: bad), bad) }
+        for ok in ["http://127.0.0.1:8888", "http://localhost:8080", "http://192.168.1.20:8888", "http://10.0.0.5", "http://[::1]:8888", "http://macmini.local:8888"] { XCTAssertNotNil(SearXNGWebSearch(baseURL: ok), ok) }
+
+        XCTAssertTrue(WebSearchSelector.make(braveKey: "b", tavilyKey: "t", searxngURL: "http://127.0.0.1:8888") is SearXNGWebSearch, "keyless local search wins")
+        XCTAssertTrue(WebSearchSelector.make(braveKey: nil, tavilyKey: "t", searxngURL: "https://public.example.org") is TavilyWebSearch, "a public address is ignored")
+    }
 }

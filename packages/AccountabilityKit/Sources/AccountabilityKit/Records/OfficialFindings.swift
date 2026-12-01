@@ -137,32 +137,136 @@ actor GDELTThrottle {
     }
 }
 
-/// Optional general web search through the Brave Search API (needs the owner's subscription key; does nothing without one).
-public struct BraveSearchProvider: FindingProvider {
+/// A web search result as the provider returned it: its own title, address and snippet (nothing is fetched from the page itself).
+public struct WebHit: Sendable, Equatable {
+    public var title: String, url: URL, description: String
+}
+
+/// A web search service. Providers receive only the official's entered name and role; nothing else leaves the Mac.
+public protocol WebSearching: Sendable {
+    var name: String { get }
+    func search(_ query: String, count: Int, domains: [String]?) async throws -> [WebHit]
+}
+
+/// Tavily (https://tavily.com): a free plan of 1,000 credits/month with no card, which is enough for research on a handful of officials a week.
+public struct TavilyWebSearch: WebSearching {
+    public let name = "Tavily"
+    private let fetcher: HTTPFetching
+    private let apiKey: String
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String) { self.fetcher = fetcher; self.apiKey = apiKey }
+    public func search(_ query: String, count: Int, domains: [String]?) async throws -> [WebHit] {
+        var r = URLRequest(url: URL(string: "https://api.tavily.com/search")!)
+        r.httpMethod = "POST"
+        r.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization"); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: Any] = ["query": query, "search_depth": "basic", "max_results": min(max(count, 1), 20), "include_answer": false]
+        if let domains, !domains.isEmpty { body["include_domains"] = domains }
+        r.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, status) = try await fetcher.fetch(r)
+        guard status == 200, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CourtClientError.http(status) }
+        return ((o["results"] as? [[String: Any]]) ?? []).compactMap { item in
+            guard let title = item["title"] as? String, let u = (item["url"] as? String).flatMap(URL.init(string:)) else { return nil }
+            return WebHit(title: title, url: u, description: item["content"] as? String ?? "")
+        }
+    }
+}
+
+/// Brave Search API (paid or credit-based; optional).
+public struct BraveWebSearch: WebSearching {
     public let name = "Brave Search"
     private let fetcher: HTTPFetching
-    private let apiKey: String?
-    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String?) { self.fetcher = fetcher; self.apiKey = apiKey }
-
-    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] {
-        guard let apiKey, !apiKey.isEmpty, NameMatch.tokens(profile.name).count >= 2 else { return [] }
+    private let apiKey: String
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String) { self.fetcher = fetcher; self.apiKey = apiKey }
+    public func search(_ query: String, count: Int, domains: [String]?) async throws -> [WebHit] {
         var c = URLComponents(string: "https://api.search.brave.com/res/v1/web/search")!
-        c.queryItems = [.init(name: "q", value: "\"\(NameMatch.tokens(profile.name).joined(separator: " "))\" \(profile.role)"), .init(name: "count", value: "10")]
+        let sites = (domains ?? []).map { "site:\($0)" }.joined(separator: " OR ")
+        c.queryItems = [.init(name: "q", value: sites.isEmpty ? query : "\(query) (\(sites))"), .init(name: "count", value: String(min(max(count, 1), 20)))]
         var r = URLRequest(url: c.url!)
         r.setValue(apiKey, forHTTPHeaderField: "X-Subscription-Token"); r.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, status) = try await fetcher.fetch(r)
         guard status == 200, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CourtClientError.http(status) }
-        let results = (((o["web"] as? [String: Any])?["results"]) as? [[String: Any]]) ?? []
-        return results.compactMap { item in
-            guard let title = item["title"] as? String, let u = (item["url"] as? String).flatMap(URL.init(string:)), u.scheme == "https", let host = u.host else { return nil }
-            let text = title + " " + (item["description"] as? String ?? "")
+        return ((((o["web"] as? [String: Any])?["results"]) as? [[String: Any]]) ?? []).compactMap { item in
+            guard let title = item["title"] as? String, let u = (item["url"] as? String).flatMap(URL.init(string:)) else { return nil }
+            return WebHit(title: title, url: u, description: item["description"] as? String ?? "")
+        }
+    }
+}
+
+/// A SearXNG meta-search instance **you run yourself** (no key, no quota). Only loopback, private-network and `.local` addresses are accepted,
+/// so officials' names are never sent to someone else's public instance. The instance must have JSON output enabled (`search.formats: [html, json]`).
+public struct SearXNGWebSearch: WebSearching {
+    public let name = "SearXNG (local)"
+    private let fetcher: HTTPFetching
+    private let base: URL
+    public init?(fetcher: HTTPFetching = URLSessionFetcher(), baseURL: String) {
+        let trimmed = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), url.scheme == "http" || url.scheme == "https", let host = url.host?.lowercased(), Self.isLocal(host) else { return nil }
+        self.fetcher = fetcher; self.base = url
+    }
+    static func isLocal(_ host: String) -> Bool {
+        if host == "localhost" || host == "::1" || host.hasSuffix(".local") || host.hasSuffix(".localhost") { return true }
+        let p = host.split(separator: ".").compactMap { Int($0) }
+        guard p.count == 4, p.allSatisfy({ (0...255).contains($0) }) else { return false }
+        return p[0] == 127 || p[0] == 10 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && (16...31).contains(p[1]))
+    }
+    public func search(_ query: String, count: Int, domains: [String]?) async throws -> [WebHit] {
+        var c = URLComponents(url: base, resolvingAgainstBaseURL: false)!
+        c.path = "/search"
+        let sites = (domains ?? []).map { "site:\($0)" }.joined(separator: " OR ")
+        c.queryItems = [.init(name: "q", value: sites.isEmpty ? query : "\(query) (\(sites))"), .init(name: "format", value: "json"), .init(name: "language", value: "en")]
+        var r = URLRequest(url: c.url!); r.timeoutInterval = 45
+        let (data, status) = try await fetcher.fetch(r)
+        guard status == 200, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CourtClientError.http(status) }
+        return Array(((o["results"] as? [[String: Any]]) ?? []).prefix(count)).compactMap { item in
+            guard let title = item["title"] as? String, let u = (item["url"] as? String).flatMap(URL.init(string:)) else { return nil }
+            return WebHit(title: title, url: u, description: item["content"] as? String ?? "")
+        }
+    }
+}
+
+public enum WebSearchSelector {
+    /// The configured search service: your own local SearXNG (no key, no quota) first, then Tavily's free plan, then Brave. nil when no key is stored (web and social research then do nothing).
+    public static func make(braveKey: String?, tavilyKey: String?, searxngURL: String? = nil, fetcher: HTTPFetching = URLSessionFetcher()) -> WebSearching? {
+        func clean(_ k: String?) -> String? { let t = k?.trimmingCharacters(in: .whitespacesAndNewlines); return (t?.isEmpty ?? true) ? nil : t }
+        if let u = clean(searxngURL), let local = SearXNGWebSearch(fetcher: fetcher, baseURL: u) { return local }
+        if let t = clean(tavilyKey) { return TavilyWebSearch(fetcher: fetcher, apiKey: t) }
+        if let b = clean(braveKey) { return BraveWebSearch(fetcher: fetcher, apiKey: b) }
+        return nil
+    }
+}
+
+/// General web results naming the person with a law-enforcement role (government sites are labelled as official publications).
+public struct WebFindingsProvider: FindingProvider {
+    public var name: String { search.name + " web search" }
+    private let search: WebSearching
+    public init(search: WebSearching) { self.search = search }
+    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] {
+        let tokens = NameMatch.tokens(profile.name)
+        guard tokens.count >= 2 else { return [] }
+        let hits = try await search.search("\"\(tokens.joined(separator: " "))\" \(profile.role)", count: 10, domains: nil)
+        return hits.compactMap { hit in
+            guard hit.url.scheme == "https", let host = hit.url.host else { return nil }
+            let text = hit.title + " " + hit.description
             guard NameMatch.containsFullName(text, name: profile.name), NameMatch.hasContext(text) else { return nil }
             let official = host.hasSuffix(".gov") || host.hasSuffix(".us")
-            return OfficialFinding(profileID: profile.id, kind: .website, title: title, url: u,
+            return OfficialFinding(profileID: profile.id, kind: .website, title: hit.title, url: hit.url,
                 reason: official ? "Government site names the person with a law-enforcement context" : "Web result names the person with a law-enforcement context",
-                strength: official ? 0.45 : 0.25, citation: SourceCitation(sourceType: official ? .officialPost : .newsReport, url: u, retrievedAt: now,
+                strength: official ? 0.45 : 0.25, citation: SourceCitation(sourceType: official ? .officialPost : .newsReport, url: hit.url, retrievedAt: now,
                                                                          excerptHashSHA256: Hashing.sha256Hex(text)), at: now)
         }
+    }
+}
+
+/// Official-capacity social profiles via the configured search service (owner policy 2026-12-01; see `SocialProfileProvider`).
+public struct SocialFindingsProvider: FindingProvider {
+    public let name = "Social media (official-capacity profiles)"
+    private let search: WebSearching
+    public init(search: WebSearching) { self.search = search }
+    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] {
+        let tokens = NameMatch.tokens(profile.name)
+        guard tokens.count >= 2 else { return [] }
+        let platforms = ["x.com", "linkedin.com", "facebook.com", "instagram.com"]
+        let hits = try await search.search("\"\(tokens.joined(separator: " "))\" (police OR sheriff OR chief OR officer OR deputy)", count: 10, domains: platforms)
+        return hits.compactMap { SocialProfileProvider.finding(from: $0, for: profile, now: now) }
     }
 }
 
@@ -221,43 +325,43 @@ public struct LocalNewsProvider: FindingProvider {
     }
 }
 
-/// Public social-media profiles through the same Brave Search key (platform APIs need logins we do not use). Owner policy 2026-12-01:
-/// **official-capacity profiles only**. A result is kept only when its title or description names the person *and* an official role
-/// (chief, officer, department…), it is a personal/professional profile (not the department's own account, not a post), and it is on
-/// a known platform. Everything is an unverified finding; nothing is fetched from the profile, no photos, no friends/family/personal text.
+/// Brave Search as a findings source (kept for the existing key slot); does nothing without a key.
+public struct BraveSearchProvider: FindingProvider {
+    public let name = "Brave Search"
+    private let inner: WebFindingsProvider?
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String?) {
+        inner = WebSearchSelector.make(braveKey: apiKey, tavilyKey: nil, fetcher: fetcher).map(WebFindingsProvider.init)
+    }
+    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] { try await inner?.findings(for: profile, now: now) ?? [] }
+}
+
+/// Public social-media profiles (X, LinkedIn, Facebook, Instagram…). Owner policy 2026-12-01: **official-capacity profiles only**. A hit is kept
+/// only when its own title/description names the person *and* an official role, it is on a known platform, it is a profile rather than a
+/// post, and it carries no personal/family content. Everything is an unverified finding; nothing is fetched from the profile, no photos or
+/// posts are copied. Needs a search key (Tavily free plan or Brave); does nothing without one.
 public struct SocialProfileProvider: FindingProvider {
     public let name = "Social media (official-capacity profiles)"
     static let platforms = ["x.com", "twitter.com", "facebook.com", "instagram.com", "linkedin.com", "youtube.com", "tiktok.com", "threads.net", "bsky.app"]
     /// Words that mark personal/family content: such a result is never kept even if the person is named.
     static let personal = ["birthday", "family", "wedding", "my kids", "photos", "wife", "husband", "daughter", "son ", "home address", "vacation"]
-    private let fetcher: HTTPFetching
-    private let apiKey: String?
-    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String?) { self.fetcher = fetcher; self.apiKey = apiKey }
+    private let inner: SocialFindingsProvider?
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String?) {
+        inner = WebSearchSelector.make(braveKey: apiKey, tavilyKey: nil, fetcher: fetcher).map(SocialFindingsProvider.init)
+    }
+    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] { try await inner?.findings(for: profile, now: now) ?? [] }
 
-    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] {
-        let tokens = NameMatch.tokens(profile.name)
-        guard let apiKey, !apiKey.isEmpty, tokens.count >= 2 else { return [] }
-        var c = URLComponents(string: "https://api.search.brave.com/res/v1/web/search")!
-        let sites = ["x.com", "linkedin.com", "facebook.com", "instagram.com"].map { "site:\($0)" }.joined(separator: " OR ")
-        c.queryItems = [.init(name: "q", value: "\"\(tokens.joined(separator: " "))\" (police OR sheriff OR chief OR officer OR deputy) (\(sites))"), .init(name: "count", value: "10")]
-        var r = URLRequest(url: c.url!)
-        r.setValue(apiKey, forHTTPHeaderField: "X-Subscription-Token"); r.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, status) = try await fetcher.fetch(r)
-        guard status == 200, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CourtClientError.http(status) }
-        let results = (((o["web"] as? [String: Any])?["results"]) as? [[String: Any]]) ?? []
-        return results.compactMap { item in
-            guard let title = item["title"] as? String, let u = (item["url"] as? String).flatMap(URL.init(string:)), u.scheme == "https",
-                  let host = u.host?.lowercased(), Self.platforms.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
-            let text = title + " " + (item["description"] as? String ?? "")
-            let lower = text.lowercased()
-            guard NameMatch.containsFullName(text, name: profile.name), NameMatch.hasContext(text),
-                  !Self.personal.contains(where: lower.contains) else { return nil }
-            // A department's own account names the department, not the person; a post URL is content, not a profile.
-            guard !u.path.lowercased().contains("/status/"), !u.path.lowercased().contains("/posts/"), !u.path.lowercased().contains("/p/") else { return nil }
-            return OfficialFinding(profileID: profile.id, kind: .social, title: title, url: u,
-                reason: "Public \(host) profile naming the person with an official role (check it is the same person and an official/professional account)",
-                strength: 0.3, citation: SourceCitation(sourceType: .newsReport, url: u, retrievedAt: now, excerptHashSHA256: Hashing.sha256Hex(text)), at: now)
-        }
+    static func finding(from hit: WebHit, for profile: OfficialProfile, now: Date) -> OfficialFinding? {
+        guard hit.url.scheme == "https", let host = hit.url.host?.lowercased(),
+              platforms.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
+        let text = hit.title + " " + hit.description
+        let lower = text.lowercased()
+        guard NameMatch.containsFullName(text, name: profile.name), NameMatch.hasContext(text), !personal.contains(where: lower.contains) else { return nil }
+        // A post URL is content, not a profile.
+        let path = hit.url.path.lowercased()
+        guard !path.contains("/status/"), !path.contains("/posts/"), !path.contains("/p/") else { return nil }
+        return OfficialFinding(profileID: profile.id, kind: .social, title: hit.title, url: hit.url,
+            reason: "Public \(host) profile naming the person with an official role (check it is the same person and an official/professional account)",
+            strength: 0.3, citation: SourceCitation(sourceType: .newsReport, url: hit.url, retrievedAt: now, excerptHashSHA256: Hashing.sha256Hex(text)), at: now)
     }
 }
 
