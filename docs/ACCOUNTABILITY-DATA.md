@@ -346,6 +346,14 @@ First live run (Dec 1, 2026) created 20 files from 4 of the test officer's cases
 Texas defendant to a New York police roster by name is meaningless, so roster evidence is now scoped to the court's state (two such files
 were removed).
 
+Review 2026-12-01 ([REVIEW-CASE-OFFICERS-2026-12-01.md](REVIEW-CASE-OFFICERS-2026-12-01.md)): the state scoping only worked for full state
+names, but CourtListener rows carry `D. Mass.`-style abbreviations, so roster evidence could not fire on real docket references — fixed with
+an abbreviation table. Also fixed: a single government keyword made businesses (`County Line Towing`, `State Farm Insurance`) into agencies,
+which auto-started files for their private co-defendants; `"John Smith, et al."` became a person named `"et al. John Smith"`; the caption
+fallback invented `"Jones Smith"` from `"Roe v. Smith, Jones"`; and `docketID` accepted look-alike hosts. Still open (owner decision): the
+government-co-defendant heuristic can file private co-defendants, identity is first+last so namesakes collide, and there is no
+reviewed-but-keep state, so a roster imported later cannot upgrade a pending proposal.
+
 **The file.** Case documents/exhibits (links, optional compressed local copy of court-archive PDFs), operator-added files (attachments,
 screenshots, saved pages, photos), confirmed photos/pages with citations, agencies named alongside, and the decision history. Local copies
 are LZFSE-compressed with a length + SHA-256 header (damage is detected, not displayed), stored once per content hash, and extracted into a

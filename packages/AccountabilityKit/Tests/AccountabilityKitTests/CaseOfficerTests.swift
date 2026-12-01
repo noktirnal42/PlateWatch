@@ -15,6 +15,10 @@ final class CaseOfficerTests: XCTestCase {
     func testDocketIDComesFromTheCitedUrl() {
         XCTAssertEqual(CaseOfficerFinder.docketID(from: docket), 68132742)
         XCTAssertNil(CaseOfficerFinder.docketID(from: URL(string: "https://example.com/x")!))
+        // A look-alike host is not CourtListener: a suffix check alone let "evilcourtlistener.com" through.
+        XCTAssertNil(CaseOfficerFinder.docketID(from: URL(string: "https://evilcourtlistener.com/docket/1/x/")!))
+        XCTAssertNil(CaseOfficerFinder.docketID(from: URL(string: "https://courtlistener.com.evil.example/docket/1/x/")!))
+        XCTAssertEqual(CaseOfficerFinder.docketID(from: URL(string: "https://courtlistener.com/docket/7/x/")!), 7)
     }
 
     func testOnlyIndividualDefendantsAreEverConsidered() {
@@ -31,6 +35,10 @@ final class CaseOfficerTests: XCTestCase {
         XCTAssertEqual(CaseOfficerFinder.defendantsFromCaption("Miller v. Salvaggio"), [], "a surname alone cannot start a file")
         XCTAssertEqual(CaseOfficerFinder.defendantsFromCaption("Jane Miller v. Joseph Salvaggio and City of Leon Valley"), ["Joseph Salvaggio"])
         XCTAssertEqual(CaseOfficerFinder.defendantsFromCaption("United States v. Acme Inc."), [])
+        // A comma in a caption is a party separator. It used to be read as "Last, First", inventing a defendant "Jones Smith".
+        XCTAssertEqual(CaseOfficerFinder.defendantsFromCaption("Roe v. Smith, Jones"), [])
+        XCTAssertEqual(CaseOfficerFinder.defendantsFromCaption("Roe v. Smith, Jones and Doe, John"), [])
+        XCTAssertEqual(CaseOfficerFinder.defendantsFromCaption("Roe v. John Smith, et al."), ["John Smith"])
     }
 
     func testPartiesAreFetchedWithTheTokenAndParsed() async throws {
@@ -252,5 +260,78 @@ final class CaseOfficerTests: XCTestCase {
         let parties = ["FNU Lott", "LNU Smith", "North Louisiana Criminal Laboratory", "State Crime Lab", "Forensic Services Division"].map { CaseParty(name: $0, role: "Defendant") }
         XCTAssertEqual(CaseOfficerFinder.individualDefendants(parties), [])
         XCTAssertEqual(CaseOfficerFinder.individualDefendants([CaseParty(name: "Cole G. Richardson", role: "Defendant")]).map(\.name), ["Cole G. Richardson"])
+    }
+
+    // MARK: review 2026-12-01 — regressions for defects found while spot-checking the auto-created files
+
+    func testAbbreviatedCourtNamesResolveToTheirState() {
+        // CourtListener's search rows carry the reporter abbreviation ("court":"D. Mass."), not a full state name. The
+        // previous rule only knew full names, so roster evidence could never fire on a real docket reference.
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "1:24-cv-00012 (D. Mass.)"), "MA")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "D. Mass."), "MA")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "W.D. Tex."), "TX")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "S.D.N.Y."), "NY")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "D.N.J."), "NJ")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "D. Del."), "DE")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "M.D. Fla."), "FL")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "D. Ariz."), "AZ")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "D. Or."), "OR")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "S.D. W. Va."), "WV", "West Virginia, not Virginia")
+        XCTAssertNil(CaseOfficerFinder.state(inCourt: "D.D.C."), "the District of Columbia is not a state")
+        XCTAssertNil(CaseOfficerFinder.state(inCourt: "D.P.R."), "Puerto Rico is not a state")
+        XCTAssertNil(CaseOfficerFinder.state(inCourt: "Court of Federal Claims"), "ending in \"ms\" is not Mississippi")
+        XCTAssertNil(CaseOfficerFinder.state(inCourt: "Court of Appeals for Veterans Claims"))
+        XCTAssertNil(CaseOfficerFinder.state(inCourt: "Court of Appeals for the Fifth Circuit"))
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "District Court, W.D. Texas"), "TX", "the full form still works")
+    }
+
+    func testAbbreviatedDocketReferenceNowScopesRosterEvidence() throws {
+        var ledger = RecordsLedger()
+        let docketInMass = URL(string: "https://www.courtlistener.com/docket/2/roe-v-x/")!
+        let rec = try IncidentRecord(kind: .lawsuit, reference: "1:24-cv-00012 (D. Mass.)",
+                                     citations: [SourceCitation(sourceType: .courtDocket, url: docketInMass, excerptHashSHA256: "m")])
+        ledger.incidents.append(rec)
+        let cite = SourceCitation(sourceType: .openDataPortal, url: URL(string: "https://data.example.gov/d/x"))
+        let roster = RosterNameIndex(entries: [.init(name: "PAT UNKNOWN", role: "OFFICER", citation: cite, state: "MA")])
+        let r = ledger.identifyOfficers(in: rec, parties: [CaseParty(name: "Pat Unknown", role: "Defendant")], roster: roster, now: now)
+        XCTAssertEqual(r.filesStarted, 1, "the same-state roster entry is evidence even though the court is abbreviated")
+        XCTAssertEqual(ledger.profiles.first?.role, "OFFICER")
+    }
+
+    func testEtAlSuffixIsNotPartOfAPersonsName() {
+        XCTAssertEqual(CaseOfficerFinder.personName("John Smith, et al."), "John Smith")
+        XCTAssertEqual(CaseOfficerFinder.personName("Smith, John, et al."), "John Smith")
+        XCTAssertEqual(CaseOfficerFinder.personName("John Smith et al"), "John Smith")
+        XCTAssertEqual(CaseOfficerFinder.personName("Al Smith"), "Al Smith", "a real \"Al\" is not a party-list suffix")
+        XCTAssertEqual(CaseOfficerFinder.personName("John Smith, Jr., et al."), "John Smith")
+    }
+
+    func testBusinessNamesCarryingAGovernmentWordAreNotAgencies() {
+        // These used to be recorded as government defendants, which auto-starts files for every individual co-defendant.
+        let businesses = ["County Line Towing", "State Farm Insurance", "Police Athletic League", "District Towing & Recovery"]
+            .map { CaseParty(name: $0, role: "Defendant") }
+        XCTAssertEqual(CaseOfficerFinder.governmentDefendants(businesses), [])
+        // Real government bodies keep qualifying.
+        let real = ["City of Leon Valley, Texas", "Bexar County Sheriff's Office", "Kirby Police Department",
+                    "Texas Department of Public Safety", "Metropolitan Water District", "Port Authority of New York and New Jersey"]
+            .map { CaseParty(name: $0, role: "Defendant") }
+        XCTAssertEqual(CaseOfficerFinder.governmentDefendants(real), real.map(\.name))
+    }
+
+    /// Known limitation, documented in `docs/REVIEW-CASE-OFFICERS-2026-12-01.md`: identity is first+last only (middle
+    /// initials are dropped), so a namesake is attached to the wrong existing file. This test pins the current behaviour
+    /// so a future fix is deliberate; it is not an endorsement.
+    func testNamesakeLimitationAttachesTheCaseToAFileWithTheSameFirstAndLastName() throws {
+        var ledger = RecordsLedger()
+        let californian = try ledger.addProfile(name: "John A. Smith", role: "Officer",
+            citation: SourceCitation(sourceType: .agencyRoster, url: URL(string: "https://pd.ca.example.gov/roster")))
+        let rec = try IncidentRecord(kind: .lawsuit, reference: "1:24-cv-9 (W.D. Tex.)",
+            citations: [SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "n")])
+        ledger.incidents.append(rec)
+        let r = ledger.identifyOfficers(in: rec, parties: [CaseParty(name: "John B. Smith", role: "Defendant")],
+                                        roster: RosterNameIndex(entries: []), now: now)
+        XCTAssertEqual(r.attached, 1)
+        XCTAssertEqual(ledger.incidents[0].subjectID, californian.id, "known limitation: a different John Smith in another state")
+        XCTAssertEqual(ledger.profiles.count, 1)
     }
 }

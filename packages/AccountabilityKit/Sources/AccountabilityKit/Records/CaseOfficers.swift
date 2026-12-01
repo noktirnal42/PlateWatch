@@ -35,7 +35,9 @@ public extension CourtListenerClient {
 public enum CaseOfficerFinder {
     public static func docketID(from url: URL) -> Int? {
         let parts = url.pathComponents
-        guard url.host?.hasSuffix("courtlistener.com") == true, let i = parts.firstIndex(of: "docket"), i + 1 < parts.count else { return nil }
+        // An exact host, not a suffix: "https://evilcourtlistener.com/docket/1/" is not CourtListener.
+        guard let host = url.host?.lowercased(), ["courtlistener.com", "www.courtlistener.com"].contains(host),
+              let i = parts.firstIndex(of: "docket"), i + 1 < parts.count else { return nil }
         return Int(parts[i + 1])
     }
 
@@ -46,12 +48,19 @@ public enum CaseOfficerFinder {
         }
     }
 
-    /// Defendants named in a caption ("A v. B and C"), kept only when they are full personal names.
+    /// Defendants named in a caption ("A v. B and C"), kept only when they are full personal names. This is the fallback when
+    /// the parties API is unavailable, and it deliberately accepts fewer names rather than a wrong one: a comma in a caption
+    /// is a party separator ("Roe v. Smith, Jones"), not "Last, First", so a comma-bearing piece is skipped. Treating it as
+    /// "Last, First" produced a person called "Jones Smith".
     public static func defendantsFromCaption(_ caption: String) -> [String] {
         let lower = caption.lowercased()
         guard let range = [" v. ", " vs. ", " v "].compactMap({ lower.range(of: $0) }).min(by: { $0.lowerBound < $1.lowerBound }) else { return [] }
         let right = String(caption[range.upperBound...])
-        return right.components(separatedBy: " and ").compactMap { personName($0.replacingOccurrences(of: ", et al.", with: "").replacingOccurrences(of: " et al.", with: "")) }
+        return right.replacingOccurrences(of: ", et al.", with: "").replacingOccurrences(of: " et al.", with: "")
+            .components(separatedBy: " and ").compactMap { piece in
+                guard !piece.contains(",") else { return nil }
+                return personName(piece)
+            }
     }
 
     private static let orgWords: Set<String> = ["city", "county", "state", "department", "dept", "inc", "llc", "corp", "corporation", "company", "co", "university",
@@ -64,6 +73,9 @@ public enum CaseOfficerFinder {
     /// A cleaned "First [M.] Last", or nil when the text is an organisation, a lone surname or a placeholder ("John Doe").
     static func personName(_ raw: String) -> String? {
         var s = raw.replacingOccurrences(of: "\\(.*?\\)", with: "", options: .regularExpression)
+        // "John Smith, et al." is not a person called "et al. John Smith". Strip the party-list suffix before
+        // reordering "Last, First"; a real name beginning "Al" is untouched because the "et" word is required.
+        s = s.replacingOccurrences(of: "\\bet\\.?\\s+als?\\.?", with: "", options: [.regularExpression, .caseInsensitive])
         for phrase in ["in his official capacity", "in her official capacity", "in their official capacity", "in his individual capacity",
                        "in her individual capacity", "individually", "an individual"] { s = s.replacingOccurrences(of: phrase, with: "", options: .caseInsensitive) }
         var parts = s.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -90,9 +102,16 @@ public enum CaseOfficerFinder {
         parties.compactMap { party in
             guard party.role.lowercased().contains("defendant") else { return nil }
             if party.name.lowercased().contains(" doe") || party.name.lowercased().hasPrefix("doe ") { return nil }   // placeholder defendants
-            let words = Set(PersonMatcher.normalise(party.name.replacingOccurrences(of: "'", with: "")).split(separator: " ").map(String.init)
-                + party.name.lowercased().split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,")) })
-            return !words.isDisjoint(with: govWords) && words.isDisjoint(with: privateWords) ? party.name : nil
+            let lower = party.name.lowercased().replacingOccurrences(of: "'", with: "")
+            let words = lower.split { !$0.isLetter }.map(String.init)
+            let set = Set(words)
+            guard set.isDisjoint(with: privateWords), !set.isDisjoint(with: govWords) else { return nil }
+            // One government word anywhere is not enough: "County Line Towing" and "State Farm Insurance" are businesses,
+            // and recording them as agencies would auto-start files for their private co-defendants. Require structure.
+            let hits = words.filter(govWords.contains).count
+            let last = words.last.map { govWords.contains($0) } ?? false
+            guard lower.contains(" of ") || last || hits >= 2 else { return nil }
+            return party.name
         }
     }
 
@@ -104,11 +123,34 @@ public enum CaseOfficerFinder {
         ("south carolina","SC"),("south dakota","SD"),("tennessee","TN"),("texas","TX"),("utah","UT"),("vermont","VT"),("virginia","VA"),("west virginia","WV"),
         ("washington","WA"),("wisconsin","WI"),("wyoming","WY")]
 
-    /// The state a court sits in, when its name says so ("District Court, W.D. Texas" → TX). Circuit courts and federal bodies name none.
+    /// Abbreviated forms as the federal reporters and CourtListener print them ("D. Mass.", "S.D.N.Y.", "W.D. Tex.",
+    /// "D.N.J."). CourtListener's search results carry the abbreviation, not a full state name, so these are what make
+    /// roster-state scoping work on real dockets.
+    private static let stateSuffixes: [(String, String)] = [
+        ("ala","AL"),("alaska","AK"),("ariz","AZ"),("ark","AR"),("cal","CA"),("colo","CO"),("conn","CT"),("del","DE"),
+        ("fla","FL"),("ga","GA"),("haw","HI"),("ida","ID"),("ill","IL"),("ind","IN"),("iowa","IA"),("kan","KS"),
+        ("ky","KY"),("la","LA"),("me","ME"),("md","MD"),("mass","MA"),("mich","MI"),("minn","MN"),("miss","MS"),
+        ("mo","MO"),("mont","MT"),("neb","NE"),("nev","NV"),("nh","NH"),("nj","NJ"),("nm","NM"),("ny","NY"),
+        ("nc","NC"),("nd","ND"),("ohio","OH"),("okla","OK"),("or","OR"),("pa","PA"),("ri","RI"),("sc","SC"),
+        ("sd","SD"),("tenn","TN"),("tex","TX"),("utah","UT"),("vt","VT"),("va","VA"),("wash","WA"),("wva","WV"),
+        ("wis","WI"),("wyo","WY")
+    ]
+
+    /// The state a court sits in, when its name says so ("District Court, W.D. Texas" → TX, "D. Mass." → MA). Circuit
+    /// courts and federal bodies name none.
     public static func state(inCourt court: String) -> String? {
         let text = court.lowercased()
-        // Longest names first so "west virginia" wins over "virginia" and "north carolina" over nothing shorter.
-        return states.sorted { $0.0.count > $1.0.count }.first { text.contains($0.0) }?.1
+        // Longest names first so "west virginia" wins over "virginia".
+        if let full = states.sorted(by: { $0.0.count > $1.0.count }).first(where: { text.contains($0.0) }) { return full.1 }
+        // Abbreviations put the state last, so match only the end. "Court of Federal Claims" ends in "ms" but is not
+        // Mississippi; a two-letter code counts only after a district direction ("sd"+"ny" for S.D.N.Y.).
+        let compact = String(text.map { $0.isLetter ? $0 : " " }).split(separator: " ").joined()
+        let byLength = stateSuffixes.sorted { $0.0.count > $1.0.count }
+        if let hit = byLength.first(where: { $0.0.count >= 3 && compact.hasSuffix($0.0) }) { return hit.1 }
+        for direction in ["ed", "md", "nd", "sd", "wd", "cd", "d"] {
+            if let hit = stateSuffixes.first(where: { $0.0.count == 2 && compact.hasSuffix(direction + $0.0) }) { return hit.1 }
+        }
+        return nil
     }
 
     /// "first last" key (initials dropped) used to compare a party with a roster entry or an existing profile.
