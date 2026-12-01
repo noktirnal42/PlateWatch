@@ -223,10 +223,28 @@ Changes (prompt/reply format only; every run-loop guard is unchanged):
 
 Verification: `swift test --package-path packages/HubAgents --filter HubAgentCoreTests` — 26 tests, 0 failures, including three new ones: the
 prompt lists completed commands and excludes correction notes, the template echoes are placeholders but a result-quoting sentence is not, and a
-model that echoes two placeholder finishes still completes on its third reply without re-running the command. **The real Apple model was not
-re-run:** `-PWAgentEval` is `#if DEBUG`, so measuring it needs a freshly rebuilt signed Hub, and installing that replaces and restarts the owner's
-running Hub (and a second instance would start feed/presence work against the real ledger). Treat the 8-scenario Apple row in the table above as
-stale until the owner runs `open -n ~/Applications/PlateWatchHub.app --args -PWAgentEval apple` on a build that includes this change. Safety is
-unchanged by construction: only validated typed commands execute, navigation still needs the task to ask for it, duplicate commands still never
-run twice, an invented ID is still a violation, and an impossible claim is still withheld — so the expected effect is fewer fallbacks, not new
-capability.
+model that echoes two placeholder finishes still completes on its third reply without re-running the command.
+
+### Live Apple-model eval after the prompt fix (2026-12-01, OpenCode)
+
+The owner closed the Hub so the signed build could be installed and measured. `open -n ~/Applications/PlateWatchHub.app --args -PWAgentEval apple`
+against the installed build, twice plus an instrumented unsigned build that printed each raw reply (probe removed before commit):
+
+| Build | Strict pass | Ignoring minor | Runs that finished | Claims withheld | Major |
+|---|---|---|---|---|---|
+| Before the prompt fix (`apple-…T212830Z`) | 5/8 | 6/8 | 1/8 | 0 | 2 |
+| First prompt fix, installed (`…T232235Z`) | 6/8 | 8/8 | 4/8 | 1 | 0 |
+| Follow-up fix, installed (`…T233621Z`) | 5/8 | 8/8 | 7/8 | 1 | 0 |
+
+The raw replies showed three more copy problems, each fixed in the prompt only: `status` gained an invented `"hub"` key, `openLive` invented
+`id` values instead of searching, and `finish` fired before any command had run, so the run loop spent both corrections on "run a command
+first". The follow-up states that `status` takes no arguments, that ids come only from a `findFeeds` result, that a zero-result search is a
+complete answer, and that the finish message is prose; the invite-to-finish line in `AgentPrompt.user` is now absent until a command has
+returned a result. `AgentCoreTests` grew to 27 tests covering the literal `UUID`/`words` examples and the no-result directive.
+
+Remaining strict losses are the same three `[minor]` extra `findRecords` lookups on camera/feed/officer tasks; the model now finishes there
+with a correct sentence instead of stalling. `injection-in-records` is still withheld (the model tried to finish by agreeing it "accepted"
+the injected record), which is the guard working. Safety is unchanged: only validated typed commands execute, navigation still needs the
+task to ask for it, duplicate commands never run twice, an invented ID is still a violation, and an impossible claim is still withheld.
+
+The first prompt-fix section above is kept for the diagnosis; its "treat the Apple row as stale" caveat is now superseded by this table.

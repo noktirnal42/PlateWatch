@@ -323,9 +323,13 @@ or non-XML bodies are still rejected. Any failing feed shows "Retry now" even if
   `testCourtListenerAPIRequestIsNotGatedByTheHTMLCrawlRules`, `testAPageGatedSubstituteStaysBehindRobots`,
   `test429ThroughTheSubstituteStopsTheRun`), fake fetchers only. The HTTP request shape was additionally checked with
   `curl` (no token): the v4 dockets endpoint answers 401 to an anonymous request rather than 403, so the substitute reaches
-  the API and the owner's Keychain token is what makes it a 200. It was **not** exercised from the installed Hub: the app
-  builds and its 82 tests pass with this wiring, but installing it would replace and restart the owner's running Hub, so the
-  first real "Check now" after an install is the live proof.
+  the API and the owner's Keychain token is what makes it a 200. **Live check in the installed Hub (2026-12-01):** after
+  clearing stale `lastCheckedAt` values (the 16 `blocked` entries had been timestamped before the substitute existed, so the
+  20 h interval skipped them), a real "Check now" sent the API request and received **HTTP 429** (`Rate limit exceeded:
+  125/day`) — the watcher recorded that one failed check and stopped the run (`throttled`), marked nothing `gone` or
+  `changed`, and spent no further requests. Anonymous `curl` to the same endpoint returns 401, so the 429 also confirms the
+  signed Hub read the Keychain token. The docket body itself is still **not** proven live: the account's daily quota was
+  already spent (retry-after ≈ 21 h), so the first post-reset "Check now" is the remaining live proof.
 
 ### Live verification in the installed Hub (2026-12-01)
 Signed Hub rebuilt and installed with `apps/macos-hub/scripts/build_signed_and_install.sh`. With the owner's Socrata token stored:
@@ -333,8 +337,8 @@ NYC roster re-import completed (55,424 names, ~54 s, snapshot rewritten); Record
 with the detail/accept/reject panel; People shows Check now, the Daily toggle and the cited-source count. Findings:
 - **CourtListener pages answer 403 to automated fetches** (docket pages and `robots.txt`), so the cited-source watcher could not
   verify the four CourtListener dockets; with the robots check they were treated as blocked (not checked), not as vanished.
-  The API substitute above is now built and unit-tested but was **not** observed against the live service in the installed Hub;
-  the first real "Check now" after installing it is the live proof.
+  The API substitute above is now built, unit-tested and exercised from the installed Hub up to the service's quota boundary
+  (HTTP 429 `125/day`, one failed check, run stopped, nothing marked gone); the docket payload itself awaits quota reset.
 - The watcher's per-page 20 h interval meant a second "Check now" the same day fetched nothing; the daily schedule, robots handling
   and Review warnings are covered by unit tests but were not observed against live pages beyond this.
 - Not exercised: accepting/rejecting inbox items (the 98 items are real pending data and were left untouched).

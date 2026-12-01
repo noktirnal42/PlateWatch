@@ -153,6 +153,19 @@ final class AgentCoreTests: XCTestCase {
         XCTAssertEqual(prompt.components(separatedBy: "Commands already completed").count, 2, "one state line")
         let fresh = AgentPrompt.user(task: "Check status", observations: [])
         XCTAssertTrue(fresh.contains("Commands already completed (never repeat these): none yet"), fresh)
+        // With no result yet the prompt must not invite a finish: the Apple model answered the invitation with
+        // {"action":"finish","message":"[]"} and burned its corrections on the run loop's "run a command first" rule.
+        XCTAssertTrue(fresh.contains("Reply with the single command the task needs"), fresh)
+        XCTAssertFalse(fresh.contains(#""action":"finish""#), fresh)
+    }
+
+    func testSystemPromptExamplesCannotBeCopiedAsValidCommands() {
+        // The command list used literal "UUID" and "words" values; the Apple model copied them verbatim
+        // ({"action":"openLive","id":"UUID"}), which the typed boundary correctly rejected as an invalid plan.
+        XCTAssertFalse(AgentPrompt.system.contains(#""id":"UUID""#), AgentPrompt.system)
+        XCTAssertFalse(AgentPrompt.system.contains(#""query":"words""#), AgentPrompt.system)
+        XCTAssertTrue(AgentPrompt.system.contains("angle brackets"), "placeholders say they must be replaced")
+        XCTAssertTrue(AgentPrompt.system.contains("no \"message\" on anything except finish"), "status must not carry a message")
     }
 
     @MainActor func testEchoedFinishTemplateIsCorrectedThenAGroundedSummaryCompletesTheRun() async throws {
