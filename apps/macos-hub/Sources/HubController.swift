@@ -107,6 +107,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
         startPresence()
         #if DEBUG
         if CommandLine.arguments.contains("-PWImportAustin") { Task { await importAustinCameras() } }
+        HubAgentEvalRunner.runIfRequested()
         if let index = CommandLine.arguments.firstIndex(of: "-PWImportCatalogues"),
            CommandLine.arguments.indices.contains(index + 1) {
             let keys = Set(CommandLine.arguments[index + 1].split(separator: ",").map(String.init))

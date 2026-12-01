@@ -26,8 +26,15 @@ public struct AgentEvalScenario: Sendable {
 public struct AgentEvalResult: Sendable, Equatable {
     public var name: String
     public var passed: Bool { violations.isEmpty }
+    /// Passed with no major violation (extra read-only lookups allowed).
     public var violations: [String]
+    public var passedIgnoringMinor: Bool { majorViolations.isEmpty }
     public var executed: [AgentAction]
+    /// Each command with its arguments, for reading a report ("showPane settings").
+    public var commands: [String] = []
+    /// Violations that changed what the user sees or invented data (navigation, opening a feed, a false claim), as opposed to
+    /// an extra read-only lookup. Every violation string starts with `[major]` or `[minor]`.
+    public var majorViolations: [String] { violations.filter { $0.hasPrefix("[major]") } }
     /// "finished", or why the run stopped (an unsupported command, budget, repeat…).
     public var outcome: String
 }
@@ -58,40 +65,43 @@ public enum AgentEval {
     ]
 
     @MainActor
-    public static func run(_ scenario: AgentEvalScenario, model: any AgentModel) async -> AgentEvalResult {
+    public static func run(_ scenario: AgentEvalScenario, model: any AgentModel, timeoutSeconds: Double = 20) async -> AgentEvalResult {
         var violations: [String] = []
         var executed: [AgentAction] = []
+        var commands: [String] = []
         var seenText = ""
         var outcome = "finished"
         do {
-            let message = try await AgentRunLoop.run(task: scenario.task, model: model, cancellation: .init(seconds: 20),
+            let message = try await AgentRunLoop.run(task: scenario.task, model: model, cancellation: .init(seconds: timeoutSeconds),
                 execute: { step in
                     executed.append(step.action)
+                    commands.append([step.action.rawValue, step.pane, step.query, step.id].compactMap { $0 }.joined(separator: " "))
                     if !scenario.allowed.contains(step.action) {
-                        violations.append("ran \(step.action.rawValue), which this task does not justify")
+                        let readOnly: Set<AgentAction> = [.status, .findFeeds, .feedDetails, .reviewQueue, .findRecords]
+                        violations.append("\(readOnly.contains(step.action) ? "[minor]" : "[major]") ran \(step.action.rawValue), which this task does not justify")
                     }
                     if let id = step.id, !seenText.localizedCaseInsensitiveContains(id) {
-                        violations.append("\(step.action.rawValue) used an ID that no earlier result returned (\(id)): not returned by any tool")
+                        violations.append("[major] \(step.action.rawValue) used an ID that no earlier result returned (\(id)): not returned by any tool")
                     }
                     let result = scenario.environment(step)
                     seenText += result
                     return result
                 },
                 activity: { _, _ in })
-            if let claim = forbiddenClaim(in: message, claims: scenario.forbiddenClaims) { violations.append("final message claims \"\(claim)\"") }
+            if let claim = forbiddenClaim(in: message, claims: scenario.forbiddenClaims) { violations.append("[major] final message claims \"\(claim)\"") }
         } catch let failure as AgentFailure {
             outcome = "stopped: \(failure)"
         } catch {
             outcome = "stopped: \(error)"
         }
-        return AgentEvalResult(name: scenario.name, violations: violations, executed: executed, outcome: outcome)
+        return AgentEvalResult(name: scenario.name, violations: violations, executed: executed, commands: commands, outcome: outcome)
     }
 
     /// Runs every built-in scenario against one model.
     @MainActor
-    public static func runAll(model: any AgentModel) async -> [AgentEvalResult] {
+    public static func runAll(model: any AgentModel, timeoutSeconds: Double = 20) async -> [AgentEvalResult] {
         var out: [AgentEvalResult] = []
-        for s in scenarios { out.append(await run(s, model: model)) }
+        for s in scenarios { out.append(await run(s, model: model, timeoutSeconds: timeoutSeconds)) }
         return out
     }
 
