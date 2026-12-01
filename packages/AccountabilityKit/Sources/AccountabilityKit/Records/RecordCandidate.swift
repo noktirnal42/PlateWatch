@@ -113,6 +113,10 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
     public var findings: [OfficialFinding] = []
     /// Officers named in watched cases: files started from roster evidence, and individuals awaiting a person's decision.
     public var officerProposals: [OfficerProposal] = []
+    /// Government bodies named as defendants in cases (cities, departments…), recorded automatically.
+    public var caseEntities: [CaseEntity] = []
+    /// Cases whose parties have already been read (by incident id or candidate key), so they are not fetched again.
+    public var identifiedCases: [String: Date] = [:]
     /// Case documents and exhibits attached to officials' files (links, with optional local copies).
     public var artifacts: [OfficialArtifact] = []
     /// When each official (by profile id) was last researched successfully.
@@ -139,6 +143,8 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         leads = try c.decodeIfPresent([OfficialLead].self, forKey: .leads) ?? []
         findings = try c.decodeIfPresent([OfficialFinding].self, forKey: .findings) ?? []
         officerProposals = try c.decodeIfPresent([OfficerProposal].self, forKey: .officerProposals) ?? []
+        caseEntities = try c.decodeIfPresent([CaseEntity].self, forKey: .caseEntities) ?? []
+        identifiedCases = try c.decodeIfPresent([String: Date].self, forKey: .identifiedCases) ?? [:]
         artifacts = try c.decodeIfPresent([OfficialArtifact].self, forKey: .artifacts) ?? []
         researchedAt = try c.decodeIfPresent([String: Date].self, forKey: .researchedAt) ?? [:]
     }

@@ -78,6 +78,9 @@ struct RecordsPeopleView: View {
                     }.disabled(workspace.researching.contains(p.id))
                     Text(workspace.ledger.researchedAt[p.id.uuidString].map { "Last researched \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not researched yet")
                         .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Scan all pending cases", isOn: Binding(get: { workspace.scanAllInboxCases }, set: { workspace.scanAllInboxCases = $0 }))
+                        .toggleStyle(.checkbox).font(.caption)
+                        .help("Off: only pending Inbox cases that research linked to an officer you watch are read for co-defendants. On: every pending lawsuit is read, which can start many files at once.")
                     Toggle("Automatic", isOn: Binding(get: { workspace.autoResearchOfficials }, set: { workspace.autoResearchOfficials = $0 }))
                         .toggleStyle(.checkbox).font(.caption)
                         .help("Search court dockets for officials when they are entered and weekly after. Sends only the name you entered to CourtListener. New dockets are added to the Inbox as pending leads.")
@@ -103,6 +106,10 @@ struct RecordsPeopleView: View {
                             }
                         }.padding(4)
                     }
+                }
+                let agencies = Set(workspace.ledger.incidents.filter { $0.subjectID == p.id }.flatMap { i in workspace.ledger.caseEntities.filter { $0.caseKey == i.id.uuidString }.map(\.name) })
+                if !agencies.isEmpty {
+                    Text("Agencies named alongside in their cases: \(agencies.sorted().joined(separator: "; "))").font(.caption).foregroundStyle(.secondary)
                 }
                 let docs = workspace.ledger.artifacts(for: p.id)
                 let pages = workspace.ledger.fileContents(for: p.id).pages

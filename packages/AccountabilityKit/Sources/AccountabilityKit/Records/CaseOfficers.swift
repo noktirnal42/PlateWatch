@@ -79,6 +79,21 @@ public enum CaseOfficerFinder {
         return tokens.joined(separator: " ")
     }
 
+    private static let govWords: Set<String> = ["city", "county", "state", "town", "village", "borough", "township", "municipality", "commonwealth",
+        "department", "dept", "sheriff's", "sheriffs", "sheriff", "police", "authority", "district", "board", "commission", "bureau", "agency"]
+    private static let privateWords: Set<String> = ["llc", "inc", "corp", "corporation", "company", "co", "ltd", "lp", "llp", "pllc"]
+
+    /// Defendants that are government bodies (a city, county, department, sheriff's office…), as the court prints them. They are
+    /// recorded as agencies on the case and are the evidence that a co-defendant individual was sued in a public capacity.
+    public static func governmentDefendants(_ parties: [CaseParty]) -> [String] {
+        parties.compactMap { party in
+            guard party.role.lowercased().contains("defendant") else { return nil }
+            let words = Set(PersonMatcher.normalise(party.name.replacingOccurrences(of: "'", with: "")).split(separator: " ").map(String.init)
+                + party.name.lowercased().split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,")) })
+            return !words.isDisjoint(with: govWords) && words.isDisjoint(with: privateWords) ? party.name : nil
+        }
+    }
+
     /// "first last" key (initials dropped) used to compare a party with a roster entry or an existing profile.
     static func key(_ name: String) -> String {
         let t = PersonMatcher.normalise(name).split(separator: " ").map(String.init).filter { $0.count >= 2 }
@@ -109,49 +124,96 @@ public struct OfficerProposal: Sendable, Identifiable, Hashable, Codable {
     public let id: UUID
     public var name: String
     public var partyRole: String
-    public var incidentID: IncidentRecord.ID
+    /// The case, by `incidentID` (watched) or candidate key (pending in the Inbox), as the court names it.
+    public var caseKey: String
+    public var caseReference: String
+    public var citation: SourceCitation
+    public var incidentID: IncidentRecord.ID?
     public var evidence: String
     public var status: Status
     public var profileID: OfficialProfile.ID?
     public var at: Date
-    public init(id: UUID = UUID(), name: String, partyRole: String, incidentID: IncidentRecord.ID, evidence: String,
-                status: Status = .pending, profileID: OfficialProfile.ID? = nil, at: Date) {
-        self.id = id; self.name = name; self.partyRole = partyRole; self.incidentID = incidentID; self.evidence = evidence
-        self.status = status; self.profileID = profileID; self.at = at
+    public init(id: UUID = UUID(), name: String, partyRole: String, caseKey: String, caseReference: String, citation: SourceCitation,
+                incidentID: IncidentRecord.ID? = nil, evidence: String, status: Status = .pending, profileID: OfficialProfile.ID? = nil, at: Date) {
+        self.id = id; self.name = name; self.partyRole = partyRole; self.caseKey = caseKey; self.caseReference = caseReference; self.citation = citation
+        self.incidentID = incidentID; self.evidence = evidence; self.status = status; self.profileID = profileID; self.at = at
     }
 }
 
-public struct CaseOfficerReport: Sendable, Equatable { public var filesStarted = 0, proposed = 0, attached = 0 }
+/// A government body named as a defendant in a case (a city, a department…), recorded automatically from the case.
+public struct CaseEntity: Sendable, Identifiable, Hashable, Codable {
+    public let id: UUID
+    public var caseKey: String
+    public var caseReference: String
+    public var name: String
+    public var citation: SourceCitation
+    public var at: Date
+    public init(id: UUID = UUID(), caseKey: String, caseReference: String, name: String, citation: SourceCitation, at: Date) {
+        self.id = id; self.caseKey = caseKey; self.caseReference = caseReference; self.name = name; self.citation = citation; self.at = at
+    }
+}
+
+public struct CaseOfficerReport: Sendable, Equatable { public var filesStarted = 0, proposed = 0, attached = 0, agenciesRecorded = 0; public init() {} }
 
 public extension RecordsLedger {
-    /// Identifies the officers in a watched case.
-    /// - An existing official with the same name: the case is attached to their file (if it has no subject yet).
-    /// - A defendant matching **exactly one** imported roster entry: a cited file is started automatically and the case attached.
-    /// - Any other individual defendant: filed as a proposal for review. Plaintiffs and organisations are never considered.
+    /// Identifies the officers in a watched (accepted) case, attaching the case to files it creates or finds.
     @discardableResult
     mutating func identifyOfficers(in incident: IncidentRecord, parties: [CaseParty], roster: RosterNameIndex, now: Date = Date()) -> CaseOfficerReport {
+        guard let citation = incident.citations.first(where: { $0.sourceType == .courtDocket }) ?? incident.citations.first else { return CaseOfficerReport() }
+        return identify(caseKey: incident.id.uuidString, reference: incident.reference, citation: citation, incidentID: incident.id,
+                        parties: parties, roster: roster, linkedOfficer: incident.subjectID, now: now)
+    }
+
+    /// Identifies the officers in a **pending** case (an Inbox candidate) without accepting it. Used for cases that research linked to a
+    /// watched officer, so their co-defendants are found too.
+    @discardableResult
+    mutating func identifyOfficers(inCandidate candidate: RecordCandidate, parties: [CaseParty], roster: RosterNameIndex,
+                                   linkedOfficer: OfficialProfile.ID?, now: Date = Date()) -> CaseOfficerReport {
+        identify(caseKey: Self.key(candidate), reference: candidate.reference, citation: candidate.citation, incidentID: nil,
+                 parties: parties, roster: roster, linkedOfficer: linkedOfficer, now: now)
+    }
+
+    /// The rule, in one place. For each **individual defendant** (never a plaintiff, an organisation or a lone surname):
+    /// - an existing official with the same name: the case is attached to that file;
+    /// - exactly one roster entry with that name: a cited file is started;
+    /// - public capacity evident from the case itself — the case is linked to a watched officer, or a government body is a
+    ///   co-defendant: a cited file is started, marked as inferred;
+    /// - otherwise: filed as a proposal for a person to decide.
+    /// Government defendants are recorded on the case as agencies.
+    private mutating func identify(caseKey: String, reference: String, citation: SourceCitation, incidentID: UUID?, parties: [CaseParty],
+                                   roster: RosterNameIndex, linkedOfficer: OfficialProfile.ID?, now: Date) -> CaseOfficerReport {
         var report = CaseOfficerReport()
-        guard let incidentIndex = incidents.firstIndex(where: { $0.id == incident.id }) else { return report }
-        let docketCitation = incident.citations.first { $0.sourceType == .courtDocket } ?? incident.citations[0]
+        let governments = CaseOfficerFinder.governmentDefendants(parties)
+        for g in governments where !caseEntities.contains(where: { $0.caseKey == caseKey && $0.name == g }) {
+            caseEntities.append(CaseEntity(caseKey: caseKey, caseReference: reference, name: g, citation: citation, at: now)); report.agenciesRecorded += 1
+        }
+        let incidentIndex = incidentID.flatMap { id in incidents.firstIndex { $0.id == id } }
+        func proposal(_ person: CaseParty, _ evidence: String, _ status: OfficerProposal.Status, _ profile: UUID?) -> OfficerProposal {
+            OfficerProposal(name: person.name, partyRole: person.role, caseKey: caseKey, caseReference: reference, citation: citation,
+                            incidentID: incidentID, evidence: evidence, status: status, profileID: profile, at: now)
+        }
         for person in CaseOfficerFinder.individualDefendants(parties) {
             let key = CaseOfficerFinder.key(person.name)
             guard !key.isEmpty else { continue }
             if let existing = profiles.first(where: { CaseOfficerFinder.key($0.name) == key }) {
-                if incidents[incidentIndex].subjectID == nil { incidents[incidentIndex].subjectID = existing.id; report.attached += 1 }
+                if let i = incidentIndex, incidents[i].subjectID == nil { incidents[i].subjectID = existing.id; report.attached += 1 }
                 continue
             }
-            if officerProposals.contains(where: { $0.incidentID == incident.id && CaseOfficerFinder.key($0.name) == key }) { continue }
-            if let match = roster.uniqueMatch(for: person.name), let profile = try? addProfile(name: person.name, role: match.role, citation: match.citation) {
-                if let i = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[i].citations.append(docketCitation) }
-                if incidents[incidentIndex].subjectID == nil { incidents[incidentIndex].subjectID = profile.id }
-                officerProposals.append(OfficerProposal(name: person.name, partyRole: person.role, incidentID: incident.id,
-                    evidence: "File started automatically: named \(person.role.lowercased()) in the case and the only roster entry with this name (name match only; confirm identity)",
-                    status: .started, profileID: profile.id, at: now))
-                report.filesStarted += 1
+            if officerProposals.contains(where: { $0.caseKey == caseKey && CaseOfficerFinder.key($0.name) == key }) { continue }
+            let evidence: (text: String, role: String, cite: SourceCitation?)?
+            if let match = roster.uniqueMatch(for: person.name) {
+                evidence = ("File started automatically: named \(person.role.lowercased()) in the case and the only roster entry with this name (name match only; confirm identity)", match.role, match.citation)
+            } else if linkedOfficer != nil {
+                evidence = ("File started automatically: co-defendant in a case involving a watched officer (public capacity inferred from the case; confirm identity)", "", nil)
+            } else if let g = governments.first {
+                evidence = ("File started automatically: co-defendant with a government body (\(g)) (public capacity inferred from the case; confirm identity)", "", nil)
+            } else { evidence = nil }
+            if let e = evidence, let profile = try? addProfile(name: person.name, role: e.role, citation: e.cite ?? citation) {
+                if e.cite != nil, let i = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[i].citations.append(citation) }
+                if let i = incidentIndex, incidents[i].subjectID == nil { incidents[i].subjectID = profile.id }
+                officerProposals.append(proposal(person, e.text, .started, profile.id)); report.filesStarted += 1
             } else {
-                officerProposals.append(OfficerProposal(name: person.name, partyRole: person.role, incidentID: incident.id,
-                    evidence: roster.uniqueMatch(for: person.name) == nil ? "Named \(person.role.lowercased()) in the case; no unique roster match, so a person decides whether this is a public official" : "",
-                    at: now))
+                officerProposals.append(proposal(person, "Named \(person.role.lowercased()) in the case; no roster match and no government co-defendant, so a person decides whether this is a public official", .pending, nil))
                 report.proposed += 1
             }
         }
@@ -161,10 +223,8 @@ public extension RecordsLedger {
     /// A person decides the proposed defendant is a public official: start a cited file (citing the docket) and attach the case.
     mutating func startFile(from proposalID: OfficerProposal.ID) throws {
         guard let p = officerProposals.firstIndex(where: { $0.id == proposalID }), officerProposals[p].status == .pending else { throw PeopleError.unknownProfile }
-        guard let i = incidents.firstIndex(where: { $0.id == officerProposals[p].incidentID }) else { throw PeopleError.unknownIncident }
-        let citation = incidents[i].citations.first { $0.sourceType == .courtDocket } ?? incidents[i].citations[0]
-        let profile = try addProfile(name: officerProposals[p].name, role: "", citation: citation)
-        if incidents[i].subjectID == nil { incidents[i].subjectID = profile.id }
+        let profile = try addProfile(name: officerProposals[p].name, role: "", citation: officerProposals[p].citation)
+        if let id = officerProposals[p].incidentID, let i = incidents.firstIndex(where: { $0.id == id }), incidents[i].subjectID == nil { incidents[i].subjectID = profile.id }
         officerProposals[p].status = .started; officerProposals[p].profileID = profile.id
     }
 
@@ -174,4 +234,7 @@ public extension RecordsLedger {
     }
 
     var pendingOfficerProposals: [OfficerProposal] { officerProposals.filter { $0.status == .pending } }
+
+    func wasIdentified(caseKey: String) -> Bool { identifiedCases[caseKey] != nil }
+    mutating func markIdentified(caseKey: String, now: Date = Date()) { identifiedCases[caseKey] = now }
 }

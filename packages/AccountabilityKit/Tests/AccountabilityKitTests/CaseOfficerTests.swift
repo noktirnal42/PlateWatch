@@ -108,4 +108,64 @@ final class CaseOfficerTests: XCTestCase {
         obj.removeValue(forKey: "officerProposals")
         XCTAssertTrue(try JSONDecoder().decode(RecordsLedger.self, from: JSONSerialization.data(withJSONObject: obj)).officerProposals.isEmpty)
     }
+
+    // MARK: public-capacity context, government defendants, inbox cases, co-defendants of watched officers
+
+    func testGovernmentDefendantsAreExtractedAsAgenciesNotPeople() {
+        let parties = [CaseParty(name: "City of Leon Valley, Texas", role: "Defendant"), CaseParty(name: "Bexar County Sheriff's Office", role: "Defendant"),
+                       CaseParty(name: "Acme Towing LLC", role: "Defendant"), CaseParty(name: "Jane Miller", role: "Plaintiff"),
+                       CaseParty(name: "Joseph Salvaggio", role: "Defendant")]
+        XCTAssertEqual(CaseOfficerFinder.governmentDefendants(parties), ["City of Leon Valley, Texas", "Bexar County Sheriff's Office"])
+    }
+
+    func testCoDefendantsOfAGovernmentEntityGetAFileAutomaticallyWithTheAgencyRecorded() throws {
+        var (ledger, rec) = try ledgerWithWatchedCase()
+        let parties = [CaseParty(name: "City of Leon Valley, Texas", role: "Defendant"), CaseParty(name: "Pat Unknown", role: "Defendant"),
+                       CaseParty(name: "Jane Miller", role: "Plaintiff")]
+        let r = ledger.identifyOfficers(in: rec, parties: parties, roster: RosterNameIndex(entries: []), now: now)
+        XCTAssertEqual(r.filesStarted, 1); XCTAssertEqual(r.proposed, 0); XCTAssertEqual(r.agenciesRecorded, 1)
+        XCTAssertEqual(ledger.profiles.map(\.name), ["Pat Unknown"], "the plaintiff and the city never get a person file")
+        XCTAssertEqual(ledger.officerProposals[0].status, .started)
+        XCTAssertTrue(ledger.officerProposals[0].evidence.contains("government"))
+        XCTAssertEqual(ledger.caseEntities.map(\.name), ["City of Leon Valley, Texas"])
+        XCTAssertEqual(ledger.incidents[0].subjectID, ledger.profiles[0].id)
+        XCTAssertEqual(ledger.identifyOfficers(in: ledger.incidents[0], parties: parties, roster: RosterNameIndex(entries: []), now: now).agenciesRecorded, 0, "idempotent")
+    }
+
+    func testCoDefendantOfAWatchedOfficerIsFiledEvenWithoutAGovernmentParty() throws {
+        var (ledger, rec) = try ledgerWithWatchedCase()
+        let watched = try ledger.addProfile(name: "Joseph Salvaggio", role: "Chief", citation: SourceCitation(sourceType: .agencyRoster, url: URL(string: "https://pd.example.gov/s")))
+        ledger.incidents[0].subjectID = watched.id
+        let parties = [CaseParty(name: "Joseph Salvaggio", role: "Defendant"), CaseParty(name: "Pat Unknown", role: "Defendant")]
+        let r = ledger.identifyOfficers(in: ledger.incidents[0], parties: parties, roster: RosterNameIndex(entries: []), now: now)
+        XCTAssertEqual(r.filesStarted, 1); XCTAssertEqual(ledger.profiles.count, 2)
+        XCTAssertTrue(ledger.officerProposals[0].evidence.contains("watched officer"), ledger.officerProposals[0].evidence)
+        _ = rec
+    }
+
+    func testPendingInboxCasesLinkedToAWatchedOfficerAreProcessedWithoutBecomingIncidents() throws {
+        var ledger = RecordsLedger()
+        let watched = try ledger.addProfile(name: "Joseph Salvaggio", role: "Chief", citation: SourceCitation(sourceType: .agencyRoster, url: URL(string: "https://pd.example.gov/s")))
+        let cand = RecordCandidate(kind: .lawsuit, reference: "5:21-cv-1 (W.D. Tex.)", releasedBy: "Court", excerpt: "Roe v. Salvaggio — 5:21-cv-1 — W.D. Tex.",
+                                   citation: SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "hh"))
+        ledger.add([cand])
+        let parties = [CaseParty(name: "Joseph Salvaggio", role: "Defendant"), CaseParty(name: "Pat Unknown", role: "Defendant"), CaseParty(name: "Rita Plaintiff", role: "Plaintiff")]
+        let r = ledger.identifyOfficers(inCandidate: ledger.candidates[0], parties: parties, roster: RosterNameIndex(entries: []), linkedOfficer: watched.id, now: now)
+        XCTAssertEqual(r.filesStarted, 1, "Pat Unknown is a co-defendant of the watched officer")
+        XCTAssertEqual(Set(ledger.profiles.map(\.name)), ["Joseph Salvaggio", "Pat Unknown"])
+        XCTAssertTrue(ledger.incidents.isEmpty, "the pending case is not accepted by this")
+        XCTAssertEqual(ledger.pending.count, 1)
+        XCTAssertEqual(ledger.identifyOfficers(inCandidate: ledger.candidates[0], parties: parties, roster: RosterNameIndex(entries: []), linkedOfficer: watched.id, now: now).filesStarted, 0)
+        // Without a link or a government party, an individual is only proposed.
+        var other = RecordsLedger(); other.add([cand])
+        let o = other.identifyOfficers(inCandidate: other.candidates[0], parties: parties, roster: RosterNameIndex(entries: []), linkedOfficer: nil, now: now)
+        XCTAssertEqual(o.filesStarted, 0); XCTAssertEqual(o.proposed, 2)
+    }
+
+    func testProcessedCasesAreRememberedSoPartiesAreNotRefetched() throws {
+        var (ledger, rec) = try ledgerWithWatchedCase()
+        XCTAssertFalse(ledger.wasIdentified(caseKey: rec.id.uuidString))
+        ledger.markIdentified(caseKey: rec.id.uuidString, now: now)
+        XCTAssertTrue(ledger.wasIdentified(caseKey: rec.id.uuidString))
+    }
 }

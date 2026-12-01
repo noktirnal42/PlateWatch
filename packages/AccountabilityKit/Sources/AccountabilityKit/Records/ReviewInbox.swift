@@ -22,6 +22,8 @@ public struct ReviewInbox: Sendable, Equatable {
         public var url: URL?
         /// For links: the official, so the UI can open them.
         public var officialID: OfficialProfile.ID?
+        /// Plain-language facts for the detail panel (who, where, what), one per line.
+        public var lines: [String] = []
     }
 
     public enum Action: Sendable, Equatable {
@@ -57,9 +59,16 @@ public struct ReviewInbox: Sendable, Equatable {
         }
 
         for c in ledger.pending {
-            out.append(Item(id: "record:\(c.id)", kind: .record, title: "\(c.kind.rawValue) · \(c.reference)",
-                            detail: [c.subjectName, c.status.isEmpty ? nil : c.status, c.releasedBy].compactMap { $0 }.joined(separator: " · "),
-                            sourceHost: c.citation.url?.host, flagged: false, url: c.citation.url, officialID: nil))
+            let summary = CaseSummary(candidate: c)
+            var lines = summary.lines()
+            if let lead = ledger.lead(for: c), let who = ledger.profiles.first(where: { $0.id == lead.profileID })?.name {
+                lines.append("Research lead: \(who) — \(lead.reason) (a suggestion, not evidence)")
+            }
+            let who = summary.governmentBodies.first.map { "against \($0)" } ?? (summary.defendants.first.map { "against \($0)" } ?? "")
+            let detail = [who, summary.court, c.filedOn.map { "filed \(Self.day($0))" } ?? summary.status].filter { !$0.isEmpty }.joined(separator: " · ")
+            out.append(Item(id: "record:\(c.id)", kind: .record, title: summary.headline,
+                            detail: detail.isEmpty ? [c.subjectName, c.status.isEmpty ? nil : c.status, c.releasedBy].compactMap { $0 }.joined(separator: " · ") : detail,
+                            sourceHost: c.citation.url?.host, flagged: false, url: c.citation.url, officialID: nil, lines: lines))
         }
         for r in ledger.pendingRoster {
             out.append(Item(id: "roster:\(r.id)", kind: .roster, title: "\(r.name) · \(r.role)",
@@ -67,11 +76,9 @@ public struct ReviewInbox: Sendable, Equatable {
                             sourceHost: r.citation.url?.host, flagged: false, url: r.citation.url, officialID: nil))
         }
         for o in ledger.pendingOfficerProposals {
-            let caseRef = ledger.incidents.first { $0.id == o.incidentID }?.reference ?? "a watched case"
             out.append(Item(id: "officer:\(o.id)", kind: .officer, title: "Possible officer: \(o.name)",
-                            detail: "\(o.partyRole) in \(caseRef)" + (o.evidence.isEmpty ? "" : " · \(o.evidence)"),
-                            sourceHost: ledger.incidents.first { $0.id == o.incidentID }?.citations.first?.url?.host, flagged: false,
-                            url: ledger.incidents.first { $0.id == o.incidentID }?.citations.first?.url, officialID: nil))
+                            detail: "\(o.partyRole) in \(o.caseReference)" + (o.evidence.isEmpty ? "" : " · \(o.evidence)"),
+                            sourceHost: o.citation.url?.host, flagged: false, url: o.citation.url, officialID: nil))
         }
         return ReviewInbox(items: out)
     }

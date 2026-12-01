@@ -104,4 +104,27 @@ final class OfficialFindingsTests: XCTestCase {
         let local = try await LocalNewsProvider(items: items).findings(for: try jane(), now: now)
         XCTAssertEqual(Set(local.map(\.url.lastPathComponent)), ["a", "w"])
     }
+
+    private struct Failing: FindingProvider {
+        let name = "Failing source"
+        func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] { throw CourtClientError.http(429) }
+    }
+
+    func testAFailingSourceIsReportedAndDoesNotStopTheOthers() async throws {
+        var ledger = RecordsLedger()
+        let p = try ledger.addProfile(name: "Jane Q. Doe", role: "Chief of Police", citation: cite)
+        let feed = [RSSItem(id: "1", feedID: UUID(), title: "Chief Jane Doe sworn in", link: URL(string: "https://paper.example.com/a"), summary: "", author: nil, publishedAt: nil, fetchedAt: now)]
+        let r = try await OfficialFindingsResearcher(providers: [Failing(), LocalNewsProvider(items: feed)]).research(p, ledger: &ledger, now: now)
+        XCTAssertEqual(r.added, 1); XCTAssertEqual(r.failures, ["Failing source: HTTP 429"])
+    }
+
+    func testGDELTRequestsAreSpacedByTheirPublishedLimit() async throws {
+        let f = RouteFetcher(); f.routes = [("api.gdeltproject.org", #"{"articles":[]}"#)]
+        let provider = GDELTNewsProvider(fetcher: f, minimumInterval: 0.3)
+        let start = Date()
+        _ = try await provider.findings(for: try jane(), now: now)
+        _ = try await provider.findings(for: try jane(), now: now)
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(start), 0.3, "the second call waited")
+        XCTAssertEqual(GDELTNewsProvider.defaultMinimumInterval, 5.5, "GDELT asks for one request every 5 seconds")
+    }
 }

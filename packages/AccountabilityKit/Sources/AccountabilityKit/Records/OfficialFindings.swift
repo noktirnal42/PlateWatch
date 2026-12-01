@@ -121,6 +121,19 @@ public struct WikipediaProvider: FindingProvider {
     }
 }
 
+/// Process-wide spacing for GDELT, so concurrent researches and retries share the one-request-per-five-seconds allowance.
+actor GDELTThrottle {
+    static let shared = GDELTThrottle()
+    private var last: Date?
+    func wait(_ interval: TimeInterval) async {
+        if let last {
+            let remaining = interval - Date().timeIntervalSince(last)
+            if remaining > 0 { try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000)) }
+        }
+        last = Date()
+    }
+}
+
 /// Optional general web search through the Brave Search API (needs the owner's subscription key; does nothing without one).
 public struct BraveSearchProvider: FindingProvider {
     public let name = "Brave Search"
@@ -153,8 +166,13 @@ public struct BraveSearchProvider: FindingProvider {
 /// Keyless news search through GDELT's public DOC API (headline, link and date only). Contacts only api.gdeltproject.org.
 public struct GDELTNewsProvider: FindingProvider {
     public let name = "GDELT news search"
+    /// GDELT asks callers to make at most one request every five seconds; its answer to more is HTTP 429.
+    public static let defaultMinimumInterval: TimeInterval = 5.5
     private let fetcher: HTTPFetching
-    public init(fetcher: HTTPFetching = URLSessionFetcher()) { self.fetcher = fetcher }
+    private let minimumInterval: TimeInterval
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), minimumInterval: TimeInterval = GDELTNewsProvider.defaultMinimumInterval) {
+        self.fetcher = fetcher; self.minimumInterval = minimumInterval
+    }
 
     public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] {
         let tokens = NameMatch.tokens(profile.name)
@@ -165,6 +183,7 @@ public struct GDELTNewsProvider: FindingProvider {
                         .init(name: "sort", value: "datedesc")]
         var r = URLRequest(url: c.url!)
         r.setValue("PlateWatch official research (open-source accountability tool)", forHTTPHeaderField: "User-Agent")
+        await GDELTThrottle.shared.wait(minimumInterval)
         let (data, status) = try await fetcher.fetch(r)
         guard status == 200 else { throw CourtClientError.http(status) }
         guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }   // GDELT answers non-JSON text when there are no hits
@@ -199,7 +218,12 @@ public struct LocalNewsProvider: FindingProvider {
     }
 }
 
-public struct FindingsReport: Sendable, Equatable { public var added = 0, skipped = 0; public init() {} }
+public struct FindingsReport: Sendable, Equatable {
+    public var added = 0, skipped = 0
+    /// "<source>: <why>" for each source that failed this run (retried next time); the other sources still ran.
+    public var failures: [String] = []
+    public init() {}
+}
 
 public struct OfficialFindingsResearcher: Sendable {
     public static let maxPerRun = 15
@@ -210,7 +234,11 @@ public struct OfficialFindingsResearcher: Sendable {
     public func research(_ profile: OfficialProfile, ledger: inout RecordsLedger, now: Date = Date()) async throws -> FindingsReport {
         var report = FindingsReport()
         for provider in providers {
-            for f in try await provider.findings(for: profile, now: now) {
+            let found: [OfficialFinding]
+            do { found = try await provider.findings(for: profile, now: now) }
+            catch let CourtClientError.http(code) { report.failures.append("\(provider.name): HTTP \(code)"); continue }
+            catch { report.failures.append("\(provider.name): \(error.localizedDescription)"); continue }
+            for f in found {
                 if ledger.findings.contains(where: { $0.profileID == profile.id && $0.url == f.url && $0.kind == f.kind }) { report.skipped += 1; continue }
                 guard report.added < Self.maxPerRun else { return report }
                 ledger.findings.append(f); report.added += 1

@@ -62,7 +62,15 @@ struct RecordsInboxView: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(item.title).font(.headline)
-                    Text(item.detail).font(.callout).foregroundStyle(.secondary)
+                    if item.lines.isEmpty { Text(item.detail).font(.callout).foregroundStyle(.secondary) }
+                    else {
+                        VStack(alignment: .leading, spacing: 3) {
+                            ForEach(Array(item.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line).font(.callout).foregroundStyle(line.hasPrefix("Research lead") ? Color.orange : Color.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
                     if let url = item.url { Link("Open the cited source", destination: url).font(.callout) }
                     if let lead = workspace.lead(forInboxItem: item) {
                         Label("Research lead for \(lead.name): \(lead.reason) (\(Int(lead.strength * 100))%). A lead is a suggestion, not evidence.", systemImage: "magnifyingglass")
@@ -93,7 +101,7 @@ struct RecordsInboxView: View {
                     }
                     Text(Self.hint(item.kind)).font(.caption2).foregroundStyle(.secondary)
                 }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(width: 320)
+            }.frame(width: 360)
         }
     }
 

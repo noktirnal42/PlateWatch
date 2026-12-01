@@ -71,7 +71,7 @@ final class RecordsWorkspace {
                 let before = Dictionary(oldValue.incidents.map { ($0.id, $0.subjectID) }, uniquingKeysWith: { a, _ in a })
                 for incident in ledger.incidents where incident.subjectID != nil && (before[incident.id] ?? nil) != incident.subjectID {
                     let id = incident.id
-                    Task { @MainActor [weak self] in await self?.collectArtifacts(forIncident: id) }
+                    Task { @MainActor [weak self] in await self?.collectArtifacts(forIncident: id); await self?.identifyOfficers(inIncident: id) }
                 }
                 let knownIncidents = Set(oldValue.incidents.map(\.id))
                 for incident in ledger.incidents where incident.kind == .lawsuit && !knownIncidents.contains(incident.id) {
@@ -104,13 +104,15 @@ final class RecordsWorkspace {
             ledger.leads = l.leads; ledger.researchedAt = l.researchedAt
             for c in l.candidates where !ledger.candidates.contains(where: { RecordsLedger.key($0) == RecordsLedger.key(c) }) { ledger.candidates.append(c) }
             for incident in ledger.incidents where incident.subjectID == id && incident.kind == .lawsuit { await collectArtifacts(forIncident: incident.id) }
+            await identifyOfficersInInbox()
             // Websites, news and photos: unverified findings filed on the official's page.
             var providers: [FindingProvider] = [WikipediaProvider(), GDELTNewsProvider(), LocalNewsProvider(items: rss.items)]
             providers.append(BraveSearchProvider(apiKey: SourceCredentials.key(for: "brave-search")))
             var l2 = ledger
             let f = (try? await OfficialFindingsResearcher(providers: providers).research(profile, ledger: &l2)) ?? FindingsReport()
+            let failedSources = f.failures.isEmpty ? "" : " Some sources could not be reached and will be retried: \(f.failures.joined(separator: "; "))."
             ledger.findings = l2.findings
-            lastResearchNote = "\(profile.name): \(r.found) docket(s) found, \(r.newCandidates) new in the Inbox; \(f.added) new website/news/photo finding(s) awaiting your confirmation."
+            lastResearchNote = "\(profile.name): \(r.found) docket(s) found, \(r.newCandidates) new in the Inbox; \(f.added) new website/news/photo finding(s) awaiting your confirmation.\(failedSources)"
         } catch {
             lastResearchNote = "\(profile.name): court search failed (\(error)). It will be retried."
         }
@@ -159,26 +161,70 @@ final class RecordsWorkspace {
         }
     }
 
-    /// Identifies the officers in a watched (accepted) lawsuit: parties from CourtListener when a token is stored, otherwise full-named
-    /// defendants in the case caption. Files start automatically only on a unique roster match; everyone else goes to the Inbox.
-    func identifyOfficers(inIncident id: UUID) async {
-        guard let incident = ledger.incidents.first(where: { $0.id == id }), incident.kind == .lawsuit else { return }
-        var parties: [CaseParty] = []
-        if let url = incident.citations.first?.url, let docket = CaseOfficerFinder.docketID(from: url),
-           let token = RecordsCredentials.read(.courtListenerToken), !token.isEmpty {
-            parties = (try? await CourtListenerClient(token: token).parties(docketID: docket)) ?? []
-        }
-        if parties.isEmpty,
-           let c = ledger.candidates.first(where: { $0.review == .accepted && $0.kind == incident.kind && $0.reference == incident.reference }),
-           let caption = c.excerpt.components(separatedBy: " — ").first {
-            parties = CaseOfficerFinder.defendantsFromCaption(caption).map { CaseParty(name: $0, role: "Defendant") }
-        }
-        guard !parties.isEmpty else { return }
-        var l = ledger
-        let r = l.identifyOfficers(in: incident, parties: parties, roster: rosterNameIndex())
-        guard r.filesStarted + r.proposed + r.attached > 0 else { return }
+    /// Parties of a case: from CourtListener when a token is stored, otherwise the full-named defendants in the caption (the text
+    /// before " — " in a candidate's excerpt).
+    private func parties(citationURL: URL?, caption: String?) async -> [CaseParty] {
+        if let url = citationURL, let docket = CaseOfficerFinder.docketID(from: url),
+           let token = RecordsCredentials.read(.courtListenerToken), !token.isEmpty,
+           let found = try? await CourtListenerClient(token: token).parties(docketID: docket), !found.isEmpty { return found }
+        return CaseOfficerFinder.defendantsFromCaption(caption ?? "").map { CaseParty(name: $0, role: "Defendant") }
+    }
+
+    private func mergeCaseResults(_ l: RecordsLedger) {
         ledger.profiles = l.profiles; ledger.incidents = l.incidents; ledger.officerProposals = l.officerProposals
-        lastResearchNote = "Case \(incident.reference): \(r.filesStarted) file(s) started, \(r.attached) attached to an existing file, \(r.proposed) proposed in the Inbox."
+        ledger.caseEntities = l.caseEntities; ledger.identifiedCases = l.identifiedCases
+    }
+
+    private func note(_ r: CaseOfficerReport, _ reference: String) {
+        guard r.filesStarted + r.proposed + r.attached + r.agenciesRecorded > 0 else { return }
+        lastResearchNote = "Case \(reference): \(r.filesStarted) file(s) started automatically, \(r.attached) attached to an existing file, \(r.proposed) proposed in the Inbox, \(r.agenciesRecorded) agency(ies) recorded."
+    }
+
+    /// Identifies the officers and government defendants in a watched (accepted) lawsuit, including co-defendants of an officer the
+    /// case was attached to. Runs once per case (until a party list becomes available).
+    func identifyOfficers(inIncident id: UUID) async {
+        guard let incident = ledger.incidents.first(where: { $0.id == id }), incident.kind == .lawsuit,
+              !ledger.wasIdentified(caseKey: id.uuidString) else { return }
+        let caption = ledger.candidates.first(where: { $0.review == .accepted && $0.kind == incident.kind && $0.reference == incident.reference })?.excerpt.components(separatedBy: " — ").first
+        let people = await parties(citationURL: incident.citations.first?.url, caption: caption)
+        guard !people.isEmpty, let current = ledger.incidents.first(where: { $0.id == id }) else { return }
+        var l = ledger
+        let r = l.identifyOfficers(in: current, parties: people, roster: rosterNameIndex())
+        l.markIdentified(caseKey: id.uuidString)
+        mergeCaseResults(l); note(r, incident.reference)
+    }
+
+    /// Same for a pending Inbox case. `onlyLinked` limits it to cases research linked to an officer you already watch (co-defendants
+    /// of watched officers); the optional "scan all pending Inbox cases" setting lifts that.
+    func identifyOfficers(inCandidate key: String, onlyLinked: Bool) async {
+        guard let c = ledger.candidates.first(where: { RecordsLedger.key($0) == key }), c.kind == .lawsuit, c.review == .pending,
+              !ledger.wasIdentified(caseKey: key) else { return }
+        let lead = ledger.lead(for: c).flatMap { $0.strength >= 0.25 ? $0 : nil }
+        if onlyLinked && lead == nil { return }
+        let people = await parties(citationURL: c.citation.url, caption: c.excerpt.components(separatedBy: " — ").first)
+        guard !people.isEmpty else { return }
+        var l = ledger
+        let r = l.identifyOfficers(inCandidate: c, parties: people, roster: rosterNameIndex(), linkedOfficer: lead?.profileID)
+        l.markIdentified(caseKey: key)
+        mergeCaseResults(l); note(r, c.reference)
+    }
+
+    /// Scans the pending cases that research linked to an officer (and, if enabled, every pending lawsuit), a few per pass.
+    func identifyOfficersInInbox(limit: Int = 10) async {
+        var done = 0
+        for c in ledger.pending where c.kind == .lawsuit && !ledger.wasIdentified(caseKey: RecordsLedger.key(c)) {
+            if done >= limit { break }
+            let linked = ledger.lead(for: c).map { $0.strength >= 0.25 } ?? false
+            guard linked || scanAllInboxCases else { continue }
+            await identifyOfficers(inCandidate: RecordsLedger.key(c), onlyLinked: !scanAllInboxCases)
+            done += 1
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    /// Optional: also read the parties of every pending Inbox lawsuit (off by default: it can start many files at once).
+    var scanAllInboxCases: Bool = UserDefaults.standard.bool(forKey: "hubRecords_scanAllInbox") {
+        didSet { UserDefaults.standard.set(scanAllInboxCases, forKey: "hubRecords_scanAllInbox") }
     }
 
     private func rosterNameIndex() -> RosterNameIndex {
