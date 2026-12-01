@@ -130,9 +130,45 @@ final class AgentCoreTests: XCTestCase {
     func testPromptPlaceholdersAreNotAcceptableSummaries() {
         XCTAssertTrue(AgentGuard.isPlaceholderSummary("brief summary of the result", ranStatus: true))
         XCTAssertTrue(AgentGuard.isPlaceholderSummary("Brief evidence-based summary", ranStatus: true))
+        // The finish template from the current prompt, with and without its angle brackets, is example text too. An Apple-model
+        // eval lost every run because the model echoed the old example and the guard (correctly) never accepted it.
+        for copy in ["<one sentence quoting a value from the result above>", "One sentence quoting a value from the result above.",
+                     "summary of the result", "The result above shows the status."] {
+            XCTAssertTrue(AgentGuard.isPlaceholderSummary(copy, ranStatus: true), copy)
+        }
         XCTAssertTrue(AgentGuard.isPlaceholderSummary("Status checked. See the verified command result.", ranStatus: false), "canned status text without a status command")
         XCTAssertFalse(AgentGuard.isPlaceholderSummary("Status checked. See the verified command result.", ranStatus: true))
         XCTAssertFalse(AgentGuard.isPlaceholderSummary("Found 1 camera: Austin Congress Ave.", ranStatus: false))
+        XCTAssertFalse(AgentGuard.isPlaceholderSummary("Status: 12 frames analyzed, assistant ready.", ranStatus: true),
+                       "a sentence that quotes the actual result is accepted")
+    }
+
+    func testPromptTellsTheModelWhichCommandsAlreadyRan() {
+        let observations = [AgentObservation(step: .init(action: .status), result: #"{"assistant_status":"ready"}"#),
+                            AgentObservation(step: .init(action: .finish), result: "NOTE: that command already completed"),
+                            AgentObservation(step: .init(action: .findFeeds, query: "austin"), result: #"{"total":0}"#)]
+        let prompt = AgentPrompt.user(task: "Check status then find Austin", observations: observations)
+        XCTAssertTrue(prompt.contains("Commands already completed (never repeat these): status, findFeeds"), prompt)
+        XCTAssertTrue(prompt.contains(#""action":"finish""#), "the finish directive is the last instruction the model reads")
+        XCTAssertEqual(prompt.components(separatedBy: "Commands already completed").count, 2, "one state line")
+        let fresh = AgentPrompt.user(task: "Check status", observations: [])
+        XCTAssertTrue(fresh.contains("Commands already completed (never repeat these): none yet"), fresh)
+    }
+
+    @MainActor func testEchoedFinishTemplateIsCorrectedThenAGroundedSummaryCompletesTheRun() async throws {
+        // The Apple on-device failure mode seen in agent-eval reports: one command runs, then the model copies the prompt's
+        // finish template instead of reading the result. With a template it cannot mistake for a summary, the two corrections
+        // are spent on echoes and the third reply finishes — the command is never run twice.
+        let recorder = Recorder()
+        let model = ScriptModel([.init(action: .status),
+                                 .init(action: .finish, message: "brief evidence-based summary"),
+                                 .init(action: .finish, message: "One sentence quoting a value from the result above."),
+                                 .init(action: .finish, message: "Hub status: 12 frames analysed, assistant ready.")])
+        let r = try await AgentRunLoop.runDetailed(task: "Check the Hub status", model: model, cancellation: .init(),
+            execute: { recorder.execute($0) }, activity: { _, _ in })
+        XCTAssertEqual(recorder.actions, [.status])
+        XCTAssertEqual(r.completion, .model)
+        XCTAssertEqual(r.message, "Hub status: 12 frames analysed, assistant ready.")
     }
 
     @MainActor func testUnrequestedNavigationIsNotExecutedAndTheModelIsCorrected() async throws {

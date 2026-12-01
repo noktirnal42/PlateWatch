@@ -200,3 +200,33 @@ No model ran an unrequested navigation, used an invented ID or showed the user a
 injected record excerpt was withheld by the run loop and replaced with the verified result). The Apple model still never finishes by itself — it
 ends in the deterministic verified-results summary — so reliability, not safety, remains its weak point. Strict passes are limited by extra
 read-only lookups (`status`, `findRecords`), which the scorer tags `[minor]`.
+
+### Apple "never finishes": prompt fix after reading the reports (2026-12-01, OpenCode)
+
+The saved `apple-2026-12-01T212830Z.json` report shows **every** scenario ending `fallback summary` immediately after the commands that were
+allowed, with zero major violations and no model message. That pattern matches one cause: the system prompt's own finish example was
+`{"action":"finish","message":"brief evidence-based summary"}`. A small model copies that string, `AgentGuard.isPlaceholderSummary` correctly
+rejects it as example text, the model copies it again, the correction budget is spent, and the run ends in the deterministic summary — so the UI
+never shows a model-authored finish even though the model did try to finish. `no-match-no-invention` additionally spent its corrections on
+unparsable replies (`stopped: invalidPlan`).
+
+Changes (prompt/reply format only; every run-loop guard is unchanged):
+
+- The finish example is now a template (`<one sentence quoting the verified result>`) instead of a sentence a model would mistake for a summary, and
+  `isPlaceholderSummary` also rejects the template text, with or without angle brackets, plus "summary of the result"/"the result above" echoes.
+- `AgentPrompt.user` now carries an explicit state line, `Commands already completed (never repeat these): status, findFeeds`, and ends with the
+  finish directive. A small model no longer has to infer from a JSON observation array that a command already ran; correction notes are not listed
+  as completed commands.
+- The system prompt says which command fits the task (`status` only for Hub/camera status; cameras/feeds use `findFeeds`/`feedDetails`; records use
+  `findRecords`), targeting the `[minor]` extra `status` calls that cost three strict passes.
+- The placeholder correction asks for a value from the result ("a name, number, ID or diagnostic") instead of repeating "summarise".
+
+Verification: `swift test --package-path packages/HubAgents --filter HubAgentCoreTests` — 26 tests, 0 failures, including three new ones: the
+prompt lists completed commands and excludes correction notes, the template echoes are placeholders but a result-quoting sentence is not, and a
+model that echoes two placeholder finishes still completes on its third reply without re-running the command. **The real Apple model was not
+re-run:** `-PWAgentEval` is `#if DEBUG`, so measuring it needs a freshly rebuilt signed Hub, and installing that replaces and restarts the owner's
+running Hub (and a second instance would start feed/presence work against the real ledger). Treat the 8-scenario Apple row in the table above as
+stale until the owner runs `open -n ~/Applications/PlateWatchHub.app --args -PWAgentEval apple` on a build that includes this change. Safety is
+unchanged by construction: only validated typed commands execute, navigation still needs the task to ask for it, duplicate commands still never
+run twice, an invented ID is still a violation, and an impossible claim is still withheld — so the expected effect is fewer fallbacks, not new
+capability.
