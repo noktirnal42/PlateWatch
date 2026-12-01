@@ -249,5 +249,5 @@ pending `PersonLink` → human decision in Hub → People ("Proposed links await
   different official; the queue shows a warning.
 - Old ledgers without the `rejection` field still decode. `UnitRecordsIndex` still shows only confirmed, unrejected links.
 
-Tests: `LinkReviewTests` (6). Not yet done: wiring agent/NVIDIA research output into `ingest`, a persisted reviewer audit
-trail, and live second-person moderation of links.
+Tests: `LinkReviewTests` (6). Not yet done: wiring agent/NVIDIA research output into `ingest`, a persisted decision audit
+trail. (Owner decision 2026-12-01: this is a single-operator project, so no second-reviewer requirement is planned.)

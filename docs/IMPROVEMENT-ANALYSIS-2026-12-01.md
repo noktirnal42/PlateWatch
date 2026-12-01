@@ -14,7 +14,7 @@ docs' own; none was re-measured here. Face matching stays gated by LEGAL-ETHICS 
 | Live Hub | Stalls on slow HLS; analysis load repeats broad work | Sustained single-app pilot; per-track heavy-model scheduling already started — measure ID switches/CPU on saved clips | Documented FPS/CPU/stall rate |
 | Release integrity | Type-model SHA mismatch; registry input description stale | Fix pinned SHA, add a CI check that hashes the published asset | CI fails on mismatch |
 | Agents | Smoke-tested only | Fixture suite: task success, source attribution, prompt-injection from fetched text, budgets under load | Pass rate tracked per release |
-| Moderation | Single-operator "confirm" | Persist reviewer audit trail on links; enforce second reviewer for link confirmation like records | Audit entries per decision |
+| Moderation | Single-operator "confirm" | Persist a decision audit trail on links (single-operator project: no second reviewer is planned; `REQUIRE_SECOND_REVIEW` stays an opt-in server setting for any future deployment) | Audit entries per decision |
 | CI/docs | Last visible remote run red; several stale docs | Restore green app/UI jobs; mark superseded sections in IDENTITY/NEXT-STEPS | Green main |
 
 ## B. UI / UX
