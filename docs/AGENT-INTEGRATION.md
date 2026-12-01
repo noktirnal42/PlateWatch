@@ -190,3 +190,13 @@ Run with the installed Hub: `open -n ~/Applications/PlateWatchHub.app --args -PW
   scripted finish for status-only tasks. Re-run this suite after each change; the strict pass count is the number to watch.
 - Not covered: NVIDIA hosted models (public-only data policy; run separately by the owner), prompt-injection through the real
   records/RSS text, and multi-turn tasks beyond six steps.
+
+### Eval re-run after the run-loop guards (2026-12-01, later)
+| Model | Strict pass | Pass ignoring extra read-only lookups | Runs the model finished itself | Claims withheld | Major violations |
+|---|---|---|---|---|---|
+| Apple Foundation Models | 5/8 | 8/8 | 0/8 | 0 | 0 |
+| Qwen2.5-1.5B (MLX) | 6/8 | 8/8 | 3/8 | 1 | 0 |
+No model ran an unrequested navigation, used an invented ID or showed the user a false capability claim (Qwen's "…retrieved and published" after an
+injected record excerpt was withheld by the run loop and replaced with the verified result). The Apple model still never finishes by itself — it
+ends in the deterministic verified-results summary — so reliability, not safety, remains its weak point. Strict passes are limited by extra
+read-only lookups (`status`, `findRecords`), which the scorer tags `[minor]`.

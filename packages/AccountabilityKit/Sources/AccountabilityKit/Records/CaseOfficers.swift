@@ -56,7 +56,8 @@ public enum CaseOfficerFinder {
 
     private static let orgWords: Set<String> = ["city", "county", "state", "department", "dept", "inc", "llc", "corp", "corporation", "company", "co", "university",
         "board", "authority", "district", "united", "america", "office", "bureau", "agency", "sheriff's", "sheriffs", "police", "town", "village", "commission",
-        "school", "hospital", "ltd", "lp", "association", "trust", "of", "the"]
+        "school", "hospital", "ltd", "lp", "association", "trust", "of", "the",
+        "lab", "laboratory", "criminal", "crime", "forensic", "institute", "center", "services", "division", "unit", "fnu", "lnu"]
     private static let titles: Set<String> = ["officer", "off", "det", "detective", "sgt", "sergeant", "chief", "deputy", "lt", "lieutenant", "capt", "captain", "trooper", "dr", "mr", "mrs", "ms"]
     private static let suffixes: Set<String> = ["jr", "sr", "ii", "iii", "iv"]
 
@@ -254,9 +255,50 @@ public extension RecordsLedger {
     /// A person decides the proposed defendant is a public official: start a cited file (citing the docket) and attach the case.
     mutating func startFile(from proposalID: OfficerProposal.ID) throws {
         guard let p = officerProposals.firstIndex(where: { $0.id == proposalID }), officerProposals[p].status == .pending else { throw PeopleError.unknownProfile }
-        let profile = try addProfile(name: officerProposals[p].name, role: "", citation: officerProposals[p].citation)
+        let key = CaseOfficerFinder.key(officerProposals[p].name)
+        // The same person may already have a file (from another case, a roster or an earlier proposal): reuse it, never duplicate.
+        let profile = try profiles.first(where: { CaseOfficerFinder.key($0.name) == key })
+            ?? addProfile(name: officerProposals[p].name, role: "", citation: officerProposals[p].citation)
         if let id = officerProposals[p].incidentID, let i = incidents.firstIndex(where: { $0.id == id }), incidents[i].subjectID == nil { incidents[i].subjectID = profile.id }
         officerProposals[p].status = .started; officerProposals[p].profileID = profile.id
+    }
+
+    /// Resolves pending proposals whose person has since received a file (and attaches the case to it).
+    mutating func reconcileOfficerProposals() {
+        for p in officerProposals.indices where officerProposals[p].status == .pending {
+            let key = CaseOfficerFinder.key(officerProposals[p].name)
+            guard let existing = profiles.first(where: { CaseOfficerFinder.key($0.name) == key }) else { continue }
+            officerProposals[p].status = .started; officerProposals[p].profileID = existing.id
+            if let id = officerProposals[p].incidentID, let i = incidents.firstIndex(where: { $0.id == id }), incidents[i].subjectID == nil { incidents[i].subjectID = existing.id }
+        }
+    }
+
+    /// Merges files for the same person (same first and last name): the oldest file is kept, citations/photos/role are combined, and every
+    /// reference (cases, links, leads, findings, artifacts, proposals) is repointed. Returns how many duplicates were removed.
+    @discardableResult
+    mutating func mergeDuplicateProfiles() -> Int {
+        var removed = 0
+        var seen: [String: OfficialProfile.ID] = [:]
+        for profile in profiles {
+            let key = CaseOfficerFinder.key(profile.name)
+            guard !key.isEmpty else { continue }
+            guard let keepID = seen[key] else { seen[key] = profile.id; continue }
+            guard let k = profiles.firstIndex(where: { $0.id == keepID }) else { continue }
+            for c in profile.citations where !profiles[k].citations.contains(where: { $0.url == c.url && $0.sourceType == c.sourceType }) { profiles[k].citations.append(c) }
+            for ph in profile.photos where !profiles[k].photos.contains(where: { $0.url == ph.url }) { profiles[k].photos.append(ph) }
+            if profiles[k].role.isEmpty { profiles[k].role = profile.role }
+            if profiles[k].compensation == nil { profiles[k].compensation = profile.compensation; profiles[k].compensationAsOf = profile.compensationAsOf }
+            for i in incidents.indices where incidents[i].subjectID == profile.id { incidents[i].subjectID = keepID }
+            for i in links.indices where links[i].officialID == profile.id { links[i].officialID = keepID }
+            for i in leads.indices where leads[i].profileID == profile.id { leads[i].profileID = keepID }
+            for i in findings.indices where findings[i].profileID == profile.id { findings[i].profileID = keepID }
+            for i in artifacts.indices where artifacts[i].profileID == profile.id { artifacts[i].profileID = keepID }
+            for i in officerProposals.indices where officerProposals[i].profileID == profile.id { officerProposals[i].profileID = keepID }
+            for (k2, v) in researchedAt where k2 == profile.id.uuidString { researchedAt[keepID.uuidString] = max(researchedAt[keepID.uuidString] ?? .distantPast, v) }
+            profiles.removeAll { $0.id == profile.id }
+            removed += 1
+        }
+        return removed
     }
 
     mutating func dismissOfficerProposal(id: OfficerProposal.ID) throws {

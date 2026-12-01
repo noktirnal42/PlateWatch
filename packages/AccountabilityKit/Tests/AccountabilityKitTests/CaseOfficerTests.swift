@@ -211,4 +211,46 @@ final class CaseOfficerTests: XCTestCase {
                        CaseParty(name: "Kirby Police Department", role: "Defendant")]
         XCTAssertEqual(CaseOfficerFinder.governmentDefendants(parties), ["Kirby Police Department"])
     }
+
+    func testStartingAFileReusesAnExistingOneAndPendingProposalsResolveToIt() throws {
+        var (ledger, rec) = try ledgerWithWatchedCase()
+        _ = ledger.identifyOfficers(in: rec, parties: [CaseParty(name: "Pat Unknown", role: "Defendant")], roster: RosterNameIndex(entries: []), now: now)
+        let proposal = ledger.officerProposals[0]
+        // The same person gets a file some other way first.
+        let existing = try ledger.addProfile(name: "Pat Unknown", role: "Officer", citation: SourceCitation(sourceType: .agencyRoster, url: URL(string: "https://pd.example.gov/s")))
+        try ledger.startFile(from: proposal.id)
+        XCTAssertEqual(ledger.profiles.count, 1, "no duplicate file")
+        XCTAssertEqual(ledger.officerProposals[0].profileID, existing.id)
+        XCTAssertEqual(ledger.incidents[0].subjectID, existing.id)
+
+        var l2 = RecordsLedger(); l2.incidents = [rec]
+        _ = l2.identifyOfficers(in: rec, parties: [CaseParty(name: "Pat Unknown", role: "Defendant")], roster: RosterNameIndex(entries: []), now: now)
+        _ = try l2.addProfile(name: "Pat Unknown", role: "", citation: SourceCitation(sourceType: .courtDocket, url: docket))
+        l2.reconcileOfficerProposals()
+        XCTAssertEqual(l2.pendingOfficerProposals.count, 0, "a pending proposal whose person now has a file is resolved")
+    }
+
+    func testDuplicateFilesAreMergedWithEverythingRepointed() throws {
+        var ledger = RecordsLedger()
+        let a = try ledger.addProfile(name: "Joe Gonzales", role: "", citation: SourceCitation(sourceType: .courtDocket, url: URL(string: "https://www.courtlistener.com/docket/1/a/")))
+        let b = try ledger.addProfile(name: "Joe Gonzales", role: "District Attorney", citation: SourceCitation(sourceType: .courtDocket, url: URL(string: "https://www.courtlistener.com/docket/2/b/")))
+        let rec = try IncidentRecord(kind: .lawsuit, reference: "x", subjectID: b.id, citations: [SourceCitation(sourceType: .courtDocket, url: docket)])
+        ledger.incidents.append(rec)
+        ledger.artifacts.append(OfficialArtifact(profileID: b.id, kind: .document, title: "d", url: URL(string: "https://storage.courtlistener.com/d.pdf")!, citation: SourceCitation(sourceType: .courtDocket), at: now))
+        ledger.officerProposals.append(OfficerProposal(name: "Joe Gonzales", partyRole: "Defendant", caseKey: "k", caseReference: "r", citation: SourceCitation(sourceType: .courtDocket), evidence: "e", status: .started, profileID: b.id, at: now))
+        let removed = ledger.mergeDuplicateProfiles()
+        XCTAssertEqual(removed, 1); XCTAssertEqual(ledger.profiles.count, 1)
+        let keep = ledger.profiles[0]
+        XCTAssertEqual(keep.id, a.id, "the oldest file is kept")
+        XCTAssertEqual(keep.role, "District Attorney", "a role the kept file lacked is adopted")
+        XCTAssertEqual(keep.citations.count, 2, "citations from both are kept")
+        XCTAssertEqual(ledger.incidents[0].subjectID, keep.id); XCTAssertEqual(ledger.artifacts[0].profileID, keep.id); XCTAssertEqual(ledger.officerProposals[0].profileID, keep.id)
+        XCTAssertEqual(ledger.mergeDuplicateProfiles(), 0)
+    }
+
+    func testFirstNameUnknownAndLaboratoryStyleNamesAreNotPeople() {
+        let parties = ["FNU Lott", "LNU Smith", "North Louisiana Criminal Laboratory", "State Crime Lab", "Forensic Services Division"].map { CaseParty(name: $0, role: "Defendant") }
+        XCTAssertEqual(CaseOfficerFinder.individualDefendants(parties), [])
+        XCTAssertEqual(CaseOfficerFinder.individualDefendants([CaseParty(name: "Cole G. Richardson", role: "Defendant")]).map(\.name), ["Cole G. Richardson"])
+    }
 }

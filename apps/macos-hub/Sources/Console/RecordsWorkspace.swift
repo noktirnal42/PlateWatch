@@ -209,6 +209,14 @@ final class RecordsWorkspace {
         return CaseOfficerFinder.defendantsFromCaption(caption ?? "").map { CaseParty(name: $0, role: "Defendant") }
     }
 
+    /// Merges duplicate files for the same person and resolves proposals whose person already has a file. Cheap; run before each pass.
+    func tidyOfficerFiles() {
+        var l = ledger
+        let merged = l.mergeDuplicateProfiles()
+        l.reconcileOfficerProposals()
+        if merged > 0 || l != ledger { ledger = l; if merged > 0 { lastResearchNote = "Merged \(merged) duplicate officer file(s)." } }
+    }
+
     private func mergeCaseResults(_ l: RecordsLedger) {
         ledger.profiles = l.profiles; ledger.incidents = l.incidents; ledger.officerProposals = l.officerProposals
         ledger.caseEntities = l.caseEntities; ledger.identifiedCases = l.identifiedCases
@@ -431,6 +439,7 @@ final class RecordsWorkspace {
         sourceTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                self.tidyOfficerFiles()
                 await self.checkCitedSources()
                 if self.autoResearchOfficials { await self.researchDueOfficials(); await self.identifyAttachedCases(); await self.identifyOfficersInInbox() }
                 try? await Task.sleep(for: .seconds(6 * 3600))

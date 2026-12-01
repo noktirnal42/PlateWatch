@@ -345,3 +345,11 @@ a leaked token lets someone else spend your quota, so rotate it in Developer Set
 `X-App-Token`, and the portal answered 200. A deliberately wrong token also answered 200, so a 200 proves the request path works
 with the header, not that Socrata recognised the token; the benefit only shows under load (anonymous 429s). Opt-in test:
 `PLATEWATCH_SOCRATA_TOKEN=… swift test --filter SocrataLiveTests` (skipped otherwise; never prints the token).
+
+## Brave Search API key (optional; enables web and social-profile research)
+1. Create an account at https://brave.com/search/api/ and choose a plan (a free tier exists; it may ask for a card). The dashboard lists the
+   **subscription token** (an "X-Subscription-Token").
+2. In the Hub: Settings → Source API keys → "Brave Search (optional, official research)" → paste → Save (Keychain only).
+3. Test: Records → People → open an officer → Research now. Without the key the Wikipedia/GDELT/feeds/court sources still run; with it, general web
+   results and (if "Social profiles" is ticked) official-capacity social profiles are added as **unverified findings**.
+Only the official's entered name and role are sent to Brave. Treat the key like the Socrata token: never paste it into chat or the repo.
