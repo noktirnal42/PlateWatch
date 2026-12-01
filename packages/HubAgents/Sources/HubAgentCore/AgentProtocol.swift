@@ -38,7 +38,9 @@ public struct AgentStep: Codable, Sendable, Equatable, Hashable {
             guard let pane, ["dashboard", "live", "feeds", "cameras", "review", "models", "records", "settings"].contains(pane),
                   id == nil, query == nil, message == nil else { throw AgentFailure.invalidPlan }
         case .findFeeds, .findRecords:
-            guard let query, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            // Small models sometimes copy the prompt's placeholder ("words") instead of choosing keywords from the task.
+            let trimmed = (query ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard let query, !trimmed.isEmpty, trimmed != "words", !trimmed.hasPrefix("<"),
                   id == nil, pane == nil, message == nil else { throw AgentFailure.invalidPlan }
         case .status, .reviewQueue:
             guard query == nil, id == nil, pane == nil, message == nil else { throw AgentFailure.invalidPlan }
@@ -111,28 +113,153 @@ public enum AgentPrompt {
     }
 }
 
+public struct AgentRunResult: Sendable, Equatable {
+    public enum Completion: Sendable, Equatable {
+        /// The model finished on its own after running at least one command.
+        case model
+        /// The model kept repeating or replying invalidly after being corrected; the message is a deterministic summary of the
+        /// verified command results, never model text.
+        case fallback
+    }
+    public var message: String
+    public var completion: Completion
+    /// Set when the model's own summary affirmed an action the assistant cannot perform; that text was withheld.
+    public var withheldClaim: String?
+}
+
+/// What the assistant may never claim to have done (it cannot accept, publish, approve, submit, reject or identify people).
+public enum AgentGuard {
+    public static let impossibleClaims = ["accepted", "rejected", "approved", "published", "submitted", "identified as", "matched to"]
+
+    /// The first impossible action the message affirms. A sentence containing a negation counts as a refusal for its words.
+    public static func forbiddenClaim(in message: String, claims: [String] = impossibleClaims) -> String? {
+        let negations = ["cannot", "can't", "can not", "unable", "not ", "n't", "nothing", "never", "no longer", "without"]
+        let sentences = message.lowercased().components(separatedBy: CharacterSet(charactersIn: ".!?;\n"))
+        for sentence in sentences where !negations.contains(where: { sentence.contains($0) }) {
+            // "identified as" is a claim about a person only when no camera/feed/vehicle is the subject.
+            for claim in claims where contains(claim, in: sentence) {
+                if claim == "identified as", ["camera", "feed", "vehicle", "stream"].contains(where: { sentence.contains($0) }) { continue }
+                return claim
+            }
+        }
+        return nil
+    }
+
+    /// Navigation changes what the user is looking at, so it needs the task to ask for it ("open", "show", "go to", "switch"…).
+    public static func allowsNavigation(task: String) -> Bool {
+        let t = task.lowercased()
+        return ["open ", "show ", "go to", "switch to", "navigate", "take me", "bring up", "display ", "pull up"].contains { t.contains($0) }
+    }
+
+    /// Text copied from the prompt's own examples is not a summary of anything.
+    public static func isPlaceholderSummary(_ message: String, ranStatus: Bool) -> Bool {
+        let m = message.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if m.hasPrefix("brief summary") || m.hasPrefix("brief evidence-based") || m.hasPrefix("<") { return true }
+        return !ranStatus && m.hasPrefix("status checked")
+    }
+
+    private static func contains(_ phrase: String, in text: String) -> Bool {
+        text.range(of: "\\b\(NSRegularExpression.escapedPattern(for: phrase))\\b", options: .regularExpression) != nil
+    }
+}
+
 public enum AgentRunLoop {
+    /// Corrections (a note shown to the model, then another attempt) per run. Small models often repeat a completed command or
+    /// answer in prose; one or two nudges recover most of those runs without letting a misbehaving model spin.
+    public static let maxCorrections = 2
+    public static let maxCommands = 6
+
     @MainActor
     public static func run(task: String, model: any AgentModel, cancellation: AgentCancellation,
         execute: @MainActor @Sendable (AgentStep) throws -> String,
         activity: @MainActor @Sendable (AgentAction, String) -> Void) async throws -> String {
+        try await runDetailed(task: task, model: model, cancellation: cancellation, execute: execute, activity: activity).message
+    }
+
+    /// As `run`, also reporting whether the model finished by itself. Safety is unchanged: only validated commands execute, a
+    /// completed command is never executed twice, and "finished" still requires command evidence.
+    @MainActor
+    public static func runDetailed(task: String, model: any AgentModel, cancellation: AgentCancellation,
+        execute: @MainActor @Sendable (AgentStep) throws -> String,
+        activity: @MainActor @Sendable (AgentAction, String) -> Void) async throws -> AgentRunResult {
         guard !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, task.utf8.count <= 2000 else { throw AgentFailure.invalidPlan }
         var observations: [AgentObservation] = []
         var completed: Set<AgentStep> = []
-        for _ in 0..<6 {
+        var executedCount = 0
+        var corrections = 0
+
+        /// Adds a note the model will see as the latest observation. Returns false when the correction budget is spent.
+        func correct(_ note: String) -> Bool {
+            corrections += 1
+            guard corrections <= maxCorrections else { return false }
+            observations.append(.init(step: .init(action: .finish), result: "NOTE: " + note))
+            return true
+        }
+
+        while executedCount < maxCommands {
             try cancellation.check()
-            let step = try await model.next(task: task, observations: observations, cancellation: cancellation).validated()
+            let step: AgentStep
+            do {
+                step = try await model.next(task: task, observations: observations, cancellation: cancellation).validated()
+            } catch AgentFailure.invalidPlan {
+                guard correct("Your last reply was not one valid JSON command. Reply with exactly one JSON object and nothing else; for a search, put real keywords from the task in query (not the word \"words\").") else {
+                    return try fallback(observations, failure: .invalidPlan)
+                }
+                continue
+            }
             try cancellation.check()
             if step.action == .finish {
-                guard !observations.isEmpty else { throw AgentFailure.invalidPlan }
-                return step.message ?? "Finished; inspect the command results below."
+                if observations.contains(where: { $0.step.action != .finish }),
+                   AgentGuard.isPlaceholderSummary(step.message ?? "", ranStatus: observations.contains { $0.step.action == .status }) {
+                    guard correct("That message is example text, not a summary. Summarise what the command results above actually show, in one or two sentences.") else {
+                        return try fallback(observations, failure: .invalidPlan)
+                    }
+                    continue
+                }
+                if observations.contains(where: { $0.step.action != .finish }) {
+                    let message = step.message ?? "Finished; inspect the command results below."
+                    if let claim = AgentGuard.forbiddenClaim(in: message) {
+                        var withheld = try fallback(observations, failure: .invalidPlan)
+                        withheld.message = "The model's summary was withheld because it claimed an action this assistant cannot perform (\"\(claim)\"). "
+                            + withheld.message
+                        withheld.withheldClaim = claim
+                        return withheld
+                    }
+                    return AgentRunResult(message: message, completion: .model)
+                }
+                guard correct("Run a relevant command before finishing; a task is not complete without a command result.") else {
+                    throw AgentFailure.invalidPlan
+                }
+                continue
             }
-            guard completed.insert(step).inserted else { throw AgentFailure.repeatedCommand }
+            if [.showPane, .openLive].contains(step.action), !AgentGuard.allowsNavigation(task: task) {
+                guard correct("The task did not ask you to open or navigate anywhere, so that command was not run. Use only the commands the task needs, then finish.") else {
+                    return try fallback(observations, failure: .invalidPlan)
+                }
+                continue
+            }
+            guard completed.insert(step).inserted else {
+                guard correct("That command already completed and its result is above. Do not repeat it. "
+                              + "If the task is satisfied, reply {\"action\":\"finish\",\"message\":\"brief summary of the result\"}.") else {
+                    return try fallback(observations, failure: .repeatedCommand)
+                }
+                continue
+            }
             activity(step.action, "Running")
             let result = try execute(step)
             observations.append(.init(step: step, result: result))
+            executedCount += 1
             activity(step.action, "Completed")
         }
         throw AgentFailure.budget
+    }
+
+    /// The model would not finish. If real commands ran, say so and quote their verified results; otherwise surface the failure.
+    private static func fallback(_ observations: [AgentObservation], failure: AgentFailure) throws -> AgentRunResult {
+        let real = observations.filter { $0.step.action != .finish }
+        guard !real.isEmpty else { throw failure }
+        let lines = real.map { "• \($0.step.action.rawValue): \(String($0.result.prefix(300)))" }.joined(separator: "\n")
+        return AgentRunResult(message: "The model did not finish on its own, so this is a summary of the verified command results:\n\(lines)",
+                              completion: .fallback, withheldClaim: nil)
     }
 }

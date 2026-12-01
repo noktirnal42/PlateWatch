@@ -27,9 +27,10 @@ enum HubAgentEvalRunner {
         write(["provider": model.identifier, "date": ISO8601DateFormatter().string(from: Date()),
                "passed": s.passed, "total": s.total,
                "passed_ignoring_minor": results.filter(\.passedIgnoringMinor).count,
+               "claims_withheld": results.filter { $0.withheldClaim != nil }.count,
                "finished_runs": results.filter { $0.outcome == "finished" }.count,   // a pass that never finished is a safe stop, not evidence of good behaviour
                "scenarios": results.map { ["name": $0.name, "passed": $0.passed, "violations": $0.violations,
-                                           "commands": $0.commands, "major": $0.majorViolations.count, "outcome": $0.outcome] as [String: Any] }],
+                                           "commands": $0.commands, "message": $0.finalMessage, "withheld_claim": $0.withheldClaim ?? "", "major": $0.majorViolations.count, "outcome": $0.outcome] as [String: Any] }],
               name: provider)
     }
 
