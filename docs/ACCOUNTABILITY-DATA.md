@@ -268,8 +268,7 @@ Tests: `LinkAuditTests` (3).
 (different content), `gone` (404/410) and `unreachable` (two failures in a row). A change means *look again* — dynamic
 pages can change without the cited fact changing — and **Reviewed** adopts the new content as the baseline. Hub → Records →
 People → "Cited sources — still there?" has Check now and the flagged list. State is stored locally in `source-watch.json`.
-Tests: `SourceWatchTests` (6). Not done: a scheduled daily run (manual button only), robots.txt checks for cited pages,
-and showing a flag next to a record in Review.
+Tests: `SourceWatchTests` (8).
 
 ### Review inbox (2026-12-01)
 Hub → Records & FOIA → **Inbox** lists everything awaiting a decision in one place: proposed unit links (conflicting claims
@@ -290,3 +289,13 @@ Parser tolerance (2026-12-01, found live): the ACLU feed began emitting a blank 
 feed showed `notAFeed` for weeks. The reader now drops anything before the first `<` (blank lines, byte-order mark) before parsing; truly empty
 or non-XML bodies are still rejected. Any failing feed shows "Retry now" even if it failed under an older build.
 
+
+### Watcher schedule, robots and Review flags (2026-12-01)
+- **Daily run (opt-in):** People → "Cited sources" → **Daily**. While the Hub is open it checks at launch and every 6 hours;
+  each page is still fetched at most once per ~20 h. Off by default, like feed auto-refresh; the setting is local (`hubRecords_sourceAutoCheck`).
+- **robots.txt:** before fetching, the Hub asks its `RobotsCache` (same cache the camera feeds use). A page the site disallows is
+  never fetched and is marked `blocked` — informational, not a finding about the record. If the policy cannot be read right now the
+  page is *deferred* to the next run without counting as a failure.
+- **Flags in Review:** the cited-records strip beside a recognised vehicle shows an orange warning on any record, and on any
+  confirmed official, whose citation points at a page that changed, vanished or became unreachable
+  (`SourceWatchLog.worstFlag(for:)`), so stale evidence is never presented silently. The warning says to re-read the source; it does not hide the record.

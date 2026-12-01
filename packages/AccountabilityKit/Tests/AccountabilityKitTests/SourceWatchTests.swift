@@ -103,4 +103,41 @@ final class SourceWatchTests: XCTestCase {
                                    citation: SourceCitation(sourceType: .courtDocket, url: b))
         XCTAssertEqual(Set(ledger.citedURLs()), [a, b])
     }
+
+    private struct Policy: SourcePolicy {
+        var answers: [String: String]
+        func allows(_ url: URL) async -> Bool? {
+            switch answers[url.host ?? ""] { case "deny": false; case "unknown": nil; default: true }
+        }
+    }
+
+    func testRobotsDisallowSkipsFetchUnavailableDefersAndAllowedProceeds() async {
+        let f = ScriptedFetcher()
+        f.script[a.absoluteString] = [ok("x")]
+        f.script[b.absoluteString] = [ok("y")]
+        let c = URL(string: "https://third.example.gov/p")!
+        f.script[c.absoluteString] = [ok("z")]
+        var log = SourceWatchLog(); log.sync(urls: [a, b, c])
+        let policy = Policy(answers: ["pd.example.gov": "deny", "courts.example.gov": "unknown"])   // a disallowed, b unknown, c allowed
+        let w = SourceWatcher(fetcher: f, policy: policy, pause: {})
+        let r = await w.check(&log, now: t0)
+        XCTAssertEqual(f.requests.map { $0.url!.host }, ["third.example.gov"], "only the allowed page was fetched")
+        XCTAssertEqual(r.blocked, 1); XCTAssertEqual(r.deferred, 1); XCTAssertEqual(r.checked, 1)
+        XCTAssertEqual(log.sources.first { $0.url == a }?.state, .blocked)
+        XCTAssertNil(log.sources.first { $0.url == b }?.lastCheckedAt, "an unknown policy is retried next run, not counted as checked")
+        XCTAssertEqual(log.sources.first { $0.url == b }?.failures, 0)
+        XCTAssertFalse(log.flagged.contains { $0.state == .blocked }, "robots is not a finding about the record")
+        XCTAssertEqual(log.blocked.count, 1)
+    }
+
+    func testFlagLookupForCitationsReportsTheWorstState() {
+        var log = SourceWatchLog(); log.sync(urls: [a, b])
+        log.sources[0].state = .changed; log.sources[1].state = .gone
+        let cA = SourceCitation(sourceType: .agencyRoster, url: a), cB = SourceCitation(sourceType: .courtDocket, url: b)
+        XCTAssertEqual(log.worstFlag(for: [cA]), .changed)
+        XCTAssertEqual(log.worstFlag(for: [cA, cB]), .gone)
+        XCTAssertNil(log.worstFlag(for: [SourceCitation(sourceType: .foiaRelease)]))
+        log.acknowledge(url: a); log.acknowledge(url: b)
+        XCTAssertNil(log.worstFlag(for: [cA, cB]))
+    }
 }

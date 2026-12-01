@@ -8,7 +8,9 @@ import PlateKit
 /// A changed hash means "look again", not "the record is wrong": dynamic pages (dates, counters) can change without the cited
 /// fact changing. Acknowledging adopts the new content as the baseline.
 public struct WatchedSource: Sendable, Codable, Hashable, Identifiable {
-    public enum State: String, Sendable, Codable { case new, unchanged, changed, gone, unreachable }
+    public enum State: String, Sendable, Codable { case new, unchanged, changed, gone, unreachable
+        /// The site's robots.txt does not allow automated fetches of this page; it is left alone and not treated as a finding.
+        case blocked }
     public var url: URL
     public var id: String { url.absoluteString }
     public var state: State = .new
@@ -54,7 +56,21 @@ public struct SourceWatchLog: Sendable, Codable, Equatable {
         sources[i].failures = 0
     }
 
+    public var blocked: [WatchedSource] { sources.filter { $0.state == .blocked } }
+
+    /// The most serious flag (`gone` > `unreachable` > `changed`) among the pages these citations point to, if any.
+    public func worstFlag(for citations: [SourceCitation]) -> WatchedSource.State? {
+        let urls = Set(citations.compactMap(\.url))
+        let rank: [WatchedSource.State: Int] = [.gone: 3, .unreachable: 2, .changed: 1]
+        return flagged.filter { urls.contains($0.url) }.max { (rank[$0.state] ?? 0) < (rank[$1.state] ?? 0) }?.state
+    }
+
     public var flagged: [WatchedSource] { sources.filter { [.changed, .gone, .unreachable].contains($0.state) } }
+}
+
+/// Whether automated fetches of a page are permitted (robots.txt). `nil` means the policy could not be determined right now.
+public protocol SourcePolicy: Sendable {
+    func allows(_ url: URL) async -> Bool?
 }
 
 public struct SourceWatcher: Sendable {
@@ -64,16 +80,17 @@ public struct SourceWatcher: Sendable {
     public static let userAgent = "PlateWatch source check (open-source accountability tool; once a day per cited page)"
 
     public struct Report: Sendable, Equatable {
-        public var checked = 0, changed = 0, gone = 0, failed = 0
+        public var checked = 0, changed = 0, gone = 0, failed = 0, blocked = 0, deferred = 0
         public var throttled = false
     }
 
     private let fetcher: HTTPFetching
+    private let policy: SourcePolicy?
     private let pause: @Sendable () async -> Void
 
-    public init(fetcher: HTTPFetching = URLSessionFetcher(),
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), policy: SourcePolicy? = nil,
                 pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(nanoseconds: 1_000_000_000) }) {
-        self.fetcher = fetcher; self.pause = pause
+        self.fetcher = fetcher; self.policy = policy; self.pause = pause
     }
 
     @discardableResult
@@ -82,6 +99,16 @@ public struct SourceWatcher: Sendable {
         for i in log.sources.indices {
             if report.checked >= Self.maxPerRun || report.throttled { break }
             if let last = log.sources[i].lastCheckedAt, now.timeIntervalSince(last) < Self.minInterval { continue }
+            if let policy {
+                switch await policy.allows(log.sources[i].url) {
+                case .some(false):
+                    log.sources[i].state = .blocked; log.sources[i].lastCheckedAt = now; report.blocked += 1; continue
+                case .none:
+                    report.deferred += 1; continue
+                case .some(true):
+                    if log.sources[i].state == .blocked { log.sources[i].state = .new }
+                }
+            }
             report.checked += 1
             var request = URLRequest(url: log.sources[i].url)
             request.timeoutInterval = 30

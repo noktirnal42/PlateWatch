@@ -33,7 +33,7 @@ docs' own; none was re-measured here. Face matching stays gated by LEGAL-ETHICS 
 
 ## C. New features (ranked by value / risk)
 
-1. **Source-diff watcher** *(built 2026-12-01, manual run; see ACCOUNTABILITY-DATA.md)* — re-fetch cited roster/Brady/docket pages on a schedule, hash them, and flag changed or removed
+1. **Source-diff watcher** *(built 2026-12-01, with opt-in daily schedule, robots check and Review flags; see ACCOUNTABILITY-DATA.md)* — re-fetch cited roster/Brady/docket pages on a schedule, hash them, and flag changed or removed
    citations (keeps provenance alive; no new data class).
 2. **Agent → intake bridge** — let the research agent emit `ResearchLinkProposal`s with citations; they land in the queue only.
 3. **Agency report cards with FOIA status** — join fleet size, sightings, open FOIA requests and cited records per agency key.

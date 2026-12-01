@@ -308,6 +308,7 @@ private struct UnitRecordsStrip: View {
                     ForEach(result.agencyRecords) { r in recordLine(r, prefix: "Agency") }
                     ForEach(result.officials, id: \.link.id) { o in
                         Text("\(o.profile.name) — \(o.profile.role.isEmpty ? "public official" : o.profile.role) (confirmed unit link, cited)").font(.caption.bold())
+                        if let flag = workspace.sourceWatch.worstFlag(for: o.link.citations + o.profile.citations) { staleNote(flag) }
                         ForEach(o.records) { r in recordLine(r, prefix: "Record") }
                     }
                     Text("Allegation is not fact: each line is the source's own wording and status. Records only — no location or timeline is attached.")
@@ -317,8 +318,17 @@ private struct UnitRecordsStrip: View {
         }
     }
 
+    private func staleNote(_ flag: WatchedSource.State) -> some View {
+        Label(flag == .changed ? "A cited page has changed since it was checked — re-read before relying on this."
+              : "A cited page is gone or unreachable — verify before relying on this.", systemImage: "exclamationmark.triangle")
+            .font(.caption2).foregroundStyle(.orange)
+    }
+
     private func recordLine(_ r: IncidentRecord, prefix: String) -> some View {
         HStack(spacing: 6) {
+            if workspace.sourceWatch.worstFlag(for: r.citations) != nil {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).help("A page this record cites changed or disappeared")
+            }
             Text("\(prefix): \(r.kind.rawValue) · \(r.reference)\(r.status.isEmpty ? "" : " · \(r.status)")").font(.caption)
             if let url = r.citations.first?.url { Link("source", destination: url).font(.caption) }
         }

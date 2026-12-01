@@ -1,4 +1,5 @@
 import AccountabilityKit
+import FeedIngest
 import Foundation
 import Observation
 import Security
@@ -35,6 +36,18 @@ enum RecordsCredentials {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: item.rawValue]
         SecItemDelete(q as CFDictionary)
+    }
+}
+
+/// Adapts the Hub's robots.txt cache to the source watcher: cited pages whose site forbids automated fetches are left alone.
+struct WatchRobotsPolicy: SourcePolicy {
+    let cache: RobotsCache
+    func allows(_ url: URL) async -> Bool? {
+        switch await cache.decision(for: url) {
+        case .allowed: true
+        case .disallowed: false
+        case .unavailable: nil
+        }
     }
 }
 
@@ -155,8 +168,28 @@ final class RecordsWorkspace {
         defer { checkingSources = false }
         sourceWatch.sync(urls: ledger.citedURLs())
         var log = sourceWatch
-        lastSourceReport = await SourceWatcher().check(&log)
+        let robots = RobotsCache(session: URLSession(configuration: .ephemeral), userAgent: FeedRunner.userAgent)
+        lastSourceReport = await SourceWatcher(policy: WatchRobotsPolicy(cache: robots)).check(&log)
         sourceWatch = log
+    }
+
+    /// Opt-in daily check of cited pages (off by default, like feed auto-refresh). The watcher itself never re-fetches a page
+    /// more than once per ~20 hours, so the loop only needs to wake a few times a day.
+    var autoCheckSources: Bool = UserDefaults.standard.bool(forKey: "hubRecords_sourceAutoCheck") {
+        didSet { UserDefaults.standard.set(autoCheckSources, forKey: "hubRecords_sourceAutoCheck"); startSourceSchedule() }
+    }
+    private var sourceTask: Task<Void, Never>?
+
+    func startSourceSchedule() {
+        sourceTask?.cancel(); sourceTask = nil
+        guard autoCheckSources else { return }
+        sourceTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.checkCitedSources()
+                try? await Task.sleep(for: .seconds(6 * 3600))
+            }
+        }
     }
 
     private func rosterStore(_ id: String) -> JSONFileStore<RosterSnapshot> {

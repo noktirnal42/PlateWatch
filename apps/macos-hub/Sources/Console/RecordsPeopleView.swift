@@ -165,9 +165,12 @@ struct RecordsPeopleView: View {
                 Button(workspace.checkingSources ? "Checking…" : "Check now", systemImage: "arrow.triangle.2.circlepath") {
                     Task { await workspace.checkCitedSources() }
                 }.disabled(workspace.checkingSources)
+                Toggle("Daily", isOn: Binding(get: { workspace.autoCheckSources }, set: { workspace.autoCheckSources = $0 }))
+                    .toggleStyle(.checkbox).font(.caption)
+                    .help("Check cited pages automatically once a day while the Hub is open. Off by default.")
                 Text("\(workspace.ledger.citedURLs().count) cited").font(.caption2)
                 if let r = workspace.lastSourceReport {
-                    Text("checked \(r.checked) · changed \(r.changed) · gone \(r.gone)\(r.throttled ? " · throttled, stopped" : "")").font(.caption2)
+                    Text("checked \(r.checked) · changed \(r.changed) · gone \(r.gone)\(r.blocked > 0 ? " · robots-blocked \(r.blocked)" : "")\(r.deferred > 0 ? " · deferred \(r.deferred)" : "")\(r.throttled ? " · throttled, stopped" : "")").font(.caption2)
                 }
             }
             ForEach(workspace.sourceWatch.flagged.prefix(8)) { s in
@@ -180,6 +183,10 @@ struct RecordsPeopleView: View {
                     Spacer()
                     Button("Reviewed") { workspace.sourceWatch.acknowledge(url: s.url) }.controlSize(.small)
                 }
+            }
+            if !workspace.sourceWatch.blocked.isEmpty {
+                Text("\(workspace.sourceWatch.blocked.count) cited page(s) are not checked because the site's robots.txt disallows automated fetches.")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             if workspace.sourceWatch.flagged.count > 8 { Text("…and \(workspace.sourceWatch.flagged.count - 8) more").font(.caption2) }
         }.padding(4)
