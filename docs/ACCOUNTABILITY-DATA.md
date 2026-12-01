@@ -310,3 +310,52 @@ with the detail/accept/reject panel; People shows Check now, the Daily toggle an
 - The watcher's per-page 20 h interval meant a second "Check now" the same day fetched nothing; the daily schedule, robots handling
   and Review warnings are covered by unit tests but were not observed against live pages beyond this.
 - Not exercised: accepting/rejecting inbox items (the 98 items are real pending data and were left untouched).
+
+## Automated officer research and case-to-officer files (2026-12-01)
+
+Owner direction: once an official is entered, or a case is watched, PlateWatch should research and document them automatically and
+keep appending what it finds. Implemented in `AccountabilityKit` (`OfficialResearch`, `OfficialFindings`, `CaseOfficers`,
+`OfficialArtifacts`, `ArtifactVault`, `CaseSummary`), driven by `RecordsWorkspace` in the Hub.
+
+**Triggers.** A new official (or any official not researched in 7 days, checked at launch and every 6 h) → research. An accepted lawsuit,
+or a case that gains an officer → its parties are read. Pending Inbox cases that research linked to a watched officer are read too; the
+optional "Scan all pending cases" setting reads every pending lawsuit (off by default: it can start many files at once).
+
+**Sources searched, and what each produces**
+| Source | Produces | Status |
+|---|---|---|
+| CourtListener search (full name) | pending Inbox cases + capped-strength *leads* (never accepted/attached) | live-tested |
+| CourtListener parties (token) | defendants of a case → officer files, agencies | live-tested |
+| CourtListener RECAP documents | documents/exhibits filed on the attached officer | live-tested |
+| Wikipedia + Commons | unverified website/photo findings (photo licence recorded) | live-tested (only a namesake exists for the test officer; correctly dropped) |
+| GDELT news search | unverified news findings (spaced ≥ 5.5 s; HTTP 429 reported and retried) | rate-limited once in testing |
+| Your followed RSS feeds | unverified news findings | built |
+| Brave Search (optional key in Settings) | unverified web findings | built, needs a key |
+| Rosters / payroll (Socrata) | roster-name evidence, same state only | live-tested |
+Not searched: **social media** (see below), data brokers, DMV or any private-records source (Rule 6 forbids them), paid PACER.
+
+**Who gets a file automatically** (individual *defendants* only — never plaintiffs, organisations, lone surnames or "John Doe"):
+1. same name as an existing official → the case is attached to that file;
+2. exactly one roster entry with that name **in the court's state** → cited file;
+3. the case involves a watched officer (who is himself a named defendant) or a **government body is a co-defendant** → cited file, marked
+   "public capacity inferred from the case; confirm identity";
+4. otherwise a proposal in the Inbox (Officers). Government defendants are recorded as agencies on the case.
+Every auto-started file cites the docket (and the roster, when used) and says why it exists. A name match can be a namesake: that is why the
+text says "confirm identity" and why photos, pages and news stay *unverified findings* until a person confirms them.
+First live run (Dec 1, 2026) created 20 files from 4 of the test officer's cases and recorded 5 agencies; it also showed that matching a
+Texas defendant to a New York police roster by name is meaningless, so roster evidence is now scoped to the court's state (two such files
+were removed).
+
+**The file.** Case documents/exhibits (links, optional compressed local copy of court-archive PDFs), operator-added files (attachments,
+screenshots, saved pages, photos), confirmed photos/pages with citations, agencies named alongside, and the decision history. Local copies
+are LZFSE-compressed with a length + SHA-256 header (damage is detected, not displayed), stored once per content hash, and extracted into a
+purgeable cache under the real file name when opened. Photos are linked, not stored.
+
+**Not built / declined**
+- **Social media:** LEGAL-ETHICS Rule 6 allows only official/department publications and public-interest publishers, never personal social
+  media. Searching or scraping social platforms for officers is therefore not implemented; adding official agency accounts discovered from
+  agency pages would need an owner decision on the rule.
+- **"Tracking" an officer's vehicle:** a confirmed unit link attaches the fleet vehicle to the file, but the location firewall
+  (`UnitRecordsIndex` takes no place, time or camera) stays: no per-person sightings, maps or alerts. Changing that is a Rule 6 amendment.
+- Website snapshots/screenshots of pages are not captured automatically (files can be added by hand); exporting a whole officer file as one
+  archive is not built.

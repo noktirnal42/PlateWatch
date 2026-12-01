@@ -188,3 +188,10 @@ flag, up to 100 *public camera* IDs and (Hub only) aggregate frame counters. It 
 names or sighting data, and it is never joined to a sighting. Because CloudKit exposes an opaque creator id on public records, a lease is
 pseudonymous per iCloud account rather than fully anonymous; that is disclosed in Settings and the feature stays **off by default**. The
 published counts are estimates and must not be used to infer where any person is. This does not change Rules 1–6.
+
+## Addendum 2026-12-01 — automated officer files (owner direction)
+The owner directed that officers named as defendants in watched cases get files automatically and that research and artifacts be
+appended automatically. The implementation keeps Rule 6: files are started only for **individual defendants** with public-capacity evidence
+(a same-state roster match, a watched co-defendant, or a government co-defendant), every file cites its source and says it is inferred,
+plaintiffs/private parties/organisations never receive person files, photos and web pages remain unverified until a person confirms them,
+and no social-media, broker or DMV source is searched. Per-person tracking and location display remain out of scope.

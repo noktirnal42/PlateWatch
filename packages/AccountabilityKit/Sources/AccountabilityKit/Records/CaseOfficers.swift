@@ -88,10 +88,26 @@ public enum CaseOfficerFinder {
     public static func governmentDefendants(_ parties: [CaseParty]) -> [String] {
         parties.compactMap { party in
             guard party.role.lowercased().contains("defendant") else { return nil }
+            if party.name.lowercased().contains(" doe") || party.name.lowercased().hasPrefix("doe ") { return nil }   // placeholder defendants
             let words = Set(PersonMatcher.normalise(party.name.replacingOccurrences(of: "'", with: "")).split(separator: " ").map(String.init)
                 + party.name.lowercased().split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,")) })
             return !words.isDisjoint(with: govWords) && words.isDisjoint(with: privateWords) ? party.name : nil
         }
+    }
+
+    private static let states: [(String, String)] = [("alabama","AL"),("alaska","AK"),("arizona","AZ"),("arkansas","AR"),("california","CA"),("colorado","CO"),
+        ("connecticut","CT"),("delaware","DE"),("florida","FL"),("georgia","GA"),("hawaii","HI"),("idaho","ID"),("illinois","IL"),("indiana","IN"),("iowa","IA"),
+        ("kansas","KS"),("kentucky","KY"),("louisiana","LA"),("maine","ME"),("maryland","MD"),("massachusetts","MA"),("michigan","MI"),("minnesota","MN"),
+        ("mississippi","MS"),("missouri","MO"),("montana","MT"),("nebraska","NE"),("nevada","NV"),("new hampshire","NH"),("new jersey","NJ"),("new mexico","NM"),
+        ("new york","NY"),("north carolina","NC"),("north dakota","ND"),("ohio","OH"),("oklahoma","OK"),("oregon","OR"),("pennsylvania","PA"),("rhode island","RI"),
+        ("south carolina","SC"),("south dakota","SD"),("tennessee","TN"),("texas","TX"),("utah","UT"),("vermont","VT"),("virginia","VA"),("west virginia","WV"),
+        ("washington","WA"),("wisconsin","WI"),("wyoming","WY")]
+
+    /// The state a court sits in, when its name says so ("District Court, W.D. Texas" → TX). Circuit courts and federal bodies name none.
+    public static func state(inCourt court: String) -> String? {
+        let text = court.lowercased()
+        // Longest names first so "west virginia" wins over "virginia" and "north carolina" over nothing shorter.
+        return states.sorted { $0.0.count > $1.0.count }.first { text.contains($0.0) }?.1
     }
 
     /// "first last" key (initials dropped) used to compare a party with a roster entry or an existing profile.
@@ -107,14 +123,21 @@ public enum CaseOfficerFinder {
 public struct RosterNameIndex: Sendable {
     public struct Entry: Sendable, Hashable {
         public var name: String, role: String, citation: SourceCitation
-        public init(name: String, role: String, citation: SourceCitation) { self.name = name; self.role = role; self.citation = citation }
+        /// Two-letter state of the roster's agency. A roster entry only counts as evidence in a court of the same state.
+        public var state: String?
+        public init(name: String, role: String, citation: SourceCitation, state: String? = nil) {
+            self.name = name; self.role = role; self.citation = citation; self.state = state
+        }
     }
     private let byKey: [String: [Entry]]
     public init(entries: [Entry]) {
         byKey = Dictionary(grouping: entries.filter { !CaseOfficerFinder.key($0.name).isEmpty }, by: { CaseOfficerFinder.key($0.name) })
     }
-    public func uniqueMatch(for name: String) -> Entry? {
-        let hits = byKey[CaseOfficerFinder.key(name)] ?? []
+    /// The roster entry for this name, if there is exactly one **in the court's state**. Without a known state nothing matches:
+    /// the same name on a police roster elsewhere says nothing about a defendant.
+    public func uniqueMatch(for name: String, state: String?) -> Entry? {
+        guard let state else { return nil }
+        let hits = (byKey[CaseOfficerFinder.key(name)] ?? []).filter { $0.state == state }
         return hits.count == 1 ? hits[0] : nil
     }
 }
@@ -190,6 +213,7 @@ public extension RecordsLedger {
     private mutating func identify(caseKey: String, reference: String, citation: SourceCitation, incidentID: UUID?, parties: [CaseParty],
                                    roster: RosterNameIndex, linkedOfficer: OfficialProfile.ID?, now: Date) -> CaseOfficerReport {
         var report = CaseOfficerReport()
+        let courtState = CaseOfficerFinder.state(inCourt: reference)
         let governments = CaseOfficerFinder.governmentDefendants(parties)
         for g in governments where !caseEntities.contains(where: { $0.caseKey == caseKey && $0.name == g }) {
             caseEntities.append(CaseEntity(caseKey: caseKey, caseReference: reference, name: g, citation: citation, at: now)); report.agenciesRecorded += 1
@@ -208,8 +232,8 @@ public extension RecordsLedger {
             }
             if officerProposals.contains(where: { $0.caseKey == caseKey && CaseOfficerFinder.key($0.name) == key }) { continue }
             let evidence: (text: String, role: String, cite: SourceCitation?)?
-            if let match = roster.uniqueMatch(for: person.name) {
-                evidence = ("File started automatically: named \(person.role.lowercased()) in the case and the only roster entry with this name (name match only; confirm identity)", match.role, match.citation)
+            if let match = roster.uniqueMatch(for: person.name, state: courtState) {
+                evidence = ("File started automatically: named \(person.role.lowercased()) in the case and the only roster entry with this name in that state (name match only; confirm identity)", match.role, match.citation)
             } else if linkedOfficer != nil {
                 evidence = ("File started automatically: co-defendant in a case involving a watched officer (public capacity inferred from the case; confirm identity)", "", nil)
             } else if let g = governments.first {

@@ -192,8 +192,14 @@ final class RecordsWorkspace {
     /// before " — " in a candidate's excerpt).
     private func parties(citationURL: URL?, caption: String?) async -> [CaseParty] {
         if let url = citationURL, let docket = CaseOfficerFinder.docketID(from: url),
-           let token = RecordsCredentials.read(.courtListenerToken), !token.isEmpty,
-           let found = try? await CourtListenerClient(token: token).parties(docketID: docket), !found.isEmpty { return found }
+           let token = RecordsCredentials.read(.courtListenerToken), !token.isEmpty {
+            // CourtListener throttles bursts (HTTP 429): wait and try again a couple of times rather than skipping the case.
+            for attempt in 0..<3 {
+                do { let found = try await CourtListenerClient(token: token).parties(docketID: docket); if !found.isEmpty { return found }; break }
+                catch CourtClientError.http(429) { try? await Task.sleep(for: .seconds(10 * Double(attempt + 1))) }
+                catch { break }
+            }
+        }
         return CaseOfficerFinder.defendantsFromCaption(caption ?? "").map { CaseParty(name: $0, role: "Defendant") }
     }
 
@@ -267,7 +273,7 @@ final class RecordsWorkspace {
         var entries: [RosterNameIndex.Entry] = []
         for (sourceID, snap) in rosterSnapshots {
             guard let source = RosterCatalog.source(id: sourceID) else { continue }
-            for e in snap.entries { entries.append(.init(name: e.name, role: e.role, citation: snap.citation(for: e, source: source))) }
+            for e in snap.entries { entries.append(.init(name: e.name, role: e.role, citation: snap.citation(for: e, source: source), state: source.state)) }
         }
         return RosterNameIndex(entries: entries)
     }

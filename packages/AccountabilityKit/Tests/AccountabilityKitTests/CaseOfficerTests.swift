@@ -46,7 +46,7 @@ final class CaseOfficerTests: XCTestCase {
 
     private func ledgerWithWatchedCase() throws -> (RecordsLedger, IncidentRecord) {
         var ledger = RecordsLedger()
-        let rec = try IncidentRecord(kind: .lawsuit, reference: "23-50894 (Fifth Circuit)", status: "terminated",
+        let rec = try IncidentRecord(kind: .lawsuit, reference: "23-50894 (District Court, W.D. Texas)", status: "terminated",
                                      citations: [SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "h")])
         ledger.incidents.append(rec)
         return (ledger, rec)
@@ -55,8 +55,8 @@ final class CaseOfficerTests: XCTestCase {
     func testRosterBackedDefendantsGetAFileAutomaticallyAndEveryoneElseGoesToReview() throws {
         var (ledger, rec) = try ledgerWithWatchedCase()
         let rosterCite = SourceCitation(sourceType: .openDataPortal, url: URL(string: "https://data.example.gov/d/abcd-1234"))
-        let index = RosterNameIndex(entries: [.init(name: "JOSEPH SALVAGGIO", role: "CHIEF OF POLICE", citation: rosterCite),
-                                              .init(name: "JOHN ROE", role: "OFFICER", citation: rosterCite), .init(name: "JOHN ROE", role: "OFFICER", citation: rosterCite)])
+        let index = RosterNameIndex(entries: [.init(name: "JOSEPH SALVAGGIO", role: "CHIEF OF POLICE", citation: rosterCite, state: "TX"),
+                                              .init(name: "JOHN ROE", role: "OFFICER", citation: rosterCite, state: "TX"), .init(name: "JOHN ROE", role: "OFFICER", citation: rosterCite, state: "TX")])
         let people = [CaseParty(name: "Joseph Salvaggio", role: "Defendant"), CaseParty(name: "John Roe", role: "Defendant"),
                       CaseParty(name: "Pat Unknown", role: "Defendant")]
         let r = ledger.identifyOfficers(in: rec, parties: people, roster: index, now: now)
@@ -179,5 +179,36 @@ final class CaseOfficerTests: XCTestCase {
         let r = ledger.identifyOfficers(inCandidate: ledger.candidates[0], parties: parties, roster: RosterNameIndex(entries: []), linkedOfficer: watched.id, now: now)
         XCTAssertEqual(r.filesStarted, 0); XCTAssertEqual(r.proposed, 2)
         XCTAssertEqual(ledger.profiles.count, 1)
+    }
+
+    func testRosterMatchesAreScopedToTheCourtsState() throws {
+        let rosterCite = SourceCitation(sourceType: .openDataPortal, url: URL(string: "https://data.cityofnewyork.us/d/abcd-1234"))
+        let nyc = RosterNameIndex(entries: [.init(name: "EDDIE GONZALES", role: "POLICE OFFICER", citation: rosterCite, state: "NY")])
+        let people = [CaseParty(name: "Eddie Gonzales", role: "Defendant")]
+        var texas = RecordsLedger()
+        let tx = try IncidentRecord(kind: .lawsuit, reference: "5:20-cv-642 (District Court, W.D. Texas)", citations: [SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "t")])
+        texas.incidents.append(tx)
+        let r = texas.identifyOfficers(in: tx, parties: people, roster: nyc, now: now)
+        XCTAssertEqual(r.filesStarted, 0, "a New York roster says nothing about a Texas defendant"); XCTAssertEqual(r.proposed, 1)
+
+        var ny = RecordsLedger()
+        let nyCase = try IncidentRecord(kind: .lawsuit, reference: "1:20-cv-1 (District Court, S.D. New York)", citations: [SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "n")])
+        ny.incidents.append(nyCase)
+        XCTAssertEqual(ny.identifyOfficers(in: nyCase, parties: people, roster: nyc, now: now).filesStarted, 1)
+
+        var federal = RecordsLedger()
+        let fifth = try IncidentRecord(kind: .lawsuit, reference: "23-1 (Court of Appeals for the Fifth Circuit)", citations: [SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "f")])
+        federal.incidents.append(fifth)
+        XCTAssertEqual(federal.identifyOfficers(in: fifth, parties: people, roster: nyc, now: now).filesStarted, 0, "no state in the court name, so no roster evidence")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "District Court, W.D. Texas"), "TX")
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "United States District Court for the Southern District of New York"), "NY")
+        XCTAssertNil(CaseOfficerFinder.state(inCourt: "Court of Appeals for the Fifth Circuit"))
+        XCTAssertEqual(CaseOfficerFinder.state(inCourt: "District of West Virginia"), "WV", "West Virginia is not Virginia")
+    }
+
+    func testPlaceholderGovernmentDefendantsAreNotRecordedAsAgencies() {
+        let parties = [CaseParty(name: "John Doe Kirby Police Officers", role: "Defendant"), CaseParty(name: "State Police Officer John Doe", role: "Defendant"),
+                       CaseParty(name: "Kirby Police Department", role: "Defendant")]
+        XCTAssertEqual(CaseOfficerFinder.governmentDefendants(parties), ["Kirby Police Department"])
     }
 }
