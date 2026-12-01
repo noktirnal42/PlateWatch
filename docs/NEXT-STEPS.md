@@ -312,3 +312,14 @@ The [USA feed audit](research/USA-FEEDS-2026-10-14.md) covers the requested AZ/N
 ## 12. Hub feeds — owner requests 2026-10-19
 - **Feed list labels and filters (built 2026-10-19):** each camera shows its nearest Census place ("Spokane, WA", `FeedPlaceIndex`, cited to the Census Gazetteer) plus provider attribution and host, because one provider host (e.g. tripcheck.com) serves cameras in several states. New State, Terms and Media filters and City/Source sort keys. The label is a nearest-place label, not a jurisdiction boundary.
 - **Camera map tab (future, owner idea):** a Hub sidebar tab with every catalogue camera on a map (MapKit, clustering), click a pin to open it in Live (`HubController.openFeedInLive`, same terms/block gates as the list: unconfirmed or blocked cameras show a pin but no Open in Live). Reuses the geohash centre already stored per camera; no new data and nothing leaves the Mac. Not started. **Update 2026-10-21: built** — see [TRAFFICVIEW-LESSONS-2026-10-21.md](TRAFFICVIEW-LESSONS-2026-10-21.md) (Map pane, Show on map, moving video and TrafficView-style boxes in Live).
+
+
+## 13. Release integrity (2026-12-01)
+- `scripts/check_registry.py` validates `models/registry.json` (unique names, https URLs, 64-hex SHA-256, licence, version, task,
+  input description, no placeholders); with `--release models-v0.1.0` it also compares each pinned SHA with the digest GitHub
+  reports for the published asset. CI's `model-pipeline` job runs it plus `scripts/tests`. Checked 2026-12-01: all six entries match
+  the published assets (the type-model mismatch from 2026-10-23 was fixed in `e7bd62a`).
+- Re-uploading an asset changes its hash (`aa` is not byte-reproducible): update the registry in the same change and re-run the check.
+- Remaining: the shared/iOS `VehicleTypeClassifierStage` still assumes a Vision image input; the Hub has its own tensor adapter.
+- CI: `ios-review` (simulator CoreData sandbox noise hides the real failure — read the xcresult), the experimental Android job
+  (SDK preview licence/`tools` package) and Windows Python tests (POSIX permission tests, now skipped on Windows) were red on 2026-10-29.

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
 import tomllib
 import unittest
 from unittest.mock import patch
@@ -14,6 +15,7 @@ pw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pw)
 
 class BridgeTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'the bridge and installer are macOS/POSIX-permission based')
     def test_rejects_world_readable_discovery_and_bad_port(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'connection.json'
@@ -63,6 +65,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIn('blocked', schema['properties'])
 
 class InstallerTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'the bridge and installer are macOS/POSIX-permission based')
     def test_preserves_other_settings_and_is_idempotent(self):
         spec = importlib.util.spec_from_file_location('install_pw', HERE / 'install.py')
         installer = importlib.util.module_from_spec(spec); spec.loader.exec_module(installer)
