@@ -90,6 +90,10 @@ final class RecordsWorkspace {
     var autoResearchOfficials: Bool = UserDefaults.standard.object(forKey: "hubRecords_autoResearch") as? Bool ?? true {
         didSet { UserDefaults.standard.set(autoResearchOfficials, forKey: "hubRecords_autoResearch") }
     }
+    /// Owner policy 2026-12-01: also look for public, official-capacity social-media profiles (needs the Brave key; unverified findings only).
+    var includeSocialProfiles: Bool = UserDefaults.standard.object(forKey: "hubRecords_includeSocial") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(includeSocialProfiles, forKey: "hubRecords_includeSocial") }
+    }
     private(set) var researching: Set<UUID> = []
     private(set) var lastResearchNote = ""
 
@@ -109,7 +113,9 @@ final class RecordsWorkspace {
             await identifyOfficersInInbox()
             // Websites, news and photos: unverified findings filed on the official's page.
             var providers: [FindingProvider] = [WikipediaProvider(), GDELTNewsProvider(), LocalNewsProvider(items: rss.items)]
-            providers.append(BraveSearchProvider(apiKey: SourceCredentials.key(for: "brave-search")))
+            let braveKey = SourceCredentials.key(for: "brave-search")
+            providers.append(BraveSearchProvider(apiKey: braveKey))
+            if includeSocialProfiles { providers.append(SocialProfileProvider(apiKey: braveKey)) }
             var l2 = ledger
             let f = (try? await OfficialFindingsResearcher(providers: providers).research(profile, ledger: &l2)) ?? FindingsReport()
             let failedSources = f.failures.isEmpty ? "" : " Some sources could not be reached and will be retried: \(f.failures.joined(separator: "; "))."

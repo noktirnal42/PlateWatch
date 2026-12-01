@@ -195,3 +195,17 @@ appended automatically. The implementation keeps Rule 6: files are started only 
 (a same-state roster match, a watched co-defendant, or a government co-defendant), every file cites its source and says it is inferred,
 plaintiffs/private parties/organisations never receive person files, photos and web pages remain unverified until a person confirms them,
 and no social-media, broker or DMV source is searched. Per-person tracking and location display remain out of scope.
+
+## Addendum 2026-12-01 (2) — owner policy change: social media authorised; person tracking not implemented
+The owner authorised searching **social media** and **vehicle tracking** for officers. Implementation decisions:
+- **Social media — implemented, bounded.** `SocialProfileProvider` finds *public* profiles on known platforms (X, LinkedIn, Facebook, Instagram,
+  and similar) through the Brave Search key. A result is kept only if its title/description names the person **and an official role**, is a
+  profile rather than a post, and carries no personal/family content. It is an *unverified finding*: only the address and the search result's
+  own text are kept; the profile is never fetched, no photos or posts are copied, and a person confirms before it joins the file. It does
+  nothing without the key. This supersedes the "never personal social media" line for *discovery of official-capacity profiles*; scraping
+  profile content, friends/family, home or off-duty material remain out of scope (Rules 1–6, public capacity only).
+- **Vehicle tracking of a named person — not implemented.** Attaching a confirmed fleet *unit* to an officer's file is supported
+  (unit links). Showing or recording where a named individual has been (a per-person location history, map, or alert) is **not built**,
+  regardless of authorisation: it turns a public-accountability tool into a means of following a specific person, with a stalking/targeting
+  risk that a policy change does not remove. The location firewall in `UnitRecordsIndex` stays. The accountability-compatible alternative is
+  *vehicle-level* watching: sightings of a fleet unit (plate/unit, agency, ~1 km bucket, time) without joining them to a person.

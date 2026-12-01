@@ -127,4 +127,24 @@ final class OfficialFindingsTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(start), 0.3, "the second call waited")
         XCTAssertEqual(GDELTNewsProvider.defaultMinimumInterval, 5.5, "GDELT asks for one request every 5 seconds")
     }
+
+    func testSocialSearchKeepsOnlyOfficialCapacityPublicProfilesAndNeedsAKey() async throws {
+        let body = #"{"web":{"results":[{"title":"Chief Jane Doe (@ChiefDoe) / X","url":"https://x.com/ChiefDoe","description":"Chief of Police, Springfield Police Department. Official account."},{"title":"Jane Doe | Facebook","url":"https://www.facebook.com/jane.doe.1234","description":"Jane Doe is on Facebook. Photos, family, birthday party."},{"title":"Jane Doe - Chief of Police - Springfield PD | LinkedIn","url":"https://www.linkedin.com/in/jane-doe-police","description":"Chief of Police at Springfield Police Department"},{"title":"Springfield Police (@SpringfieldPD) / X","url":"https://x.com/SpringfieldPD","description":"Official account of the Springfield Police Department."},{"title":"Chief Jane Doe on a blog","url":"https://blog.example.com/post","description":"Jane Doe police"}]}}"#
+        let f = RouteFetcher(); f.routes = [("api.search.brave.com", body)]
+        let none = try await SocialProfileProvider(fetcher: f, apiKey: nil).findings(for: try jane(), now: now)
+        XCTAssertTrue(none.isEmpty)
+        XCTAssertTrue(f.requests.isEmpty, "no key, no request")
+        let found = try await SocialProfileProvider(fetcher: f, apiKey: "KEY123").findings(for: try jane(), now: now)
+        XCTAssertEqual(Set(found.map(\.url.host!)), ["x.com", "www.linkedin.com"], "the personal Facebook page, the department's own account and a blog are dropped")
+        XCTAssertTrue(found.allSatisfy { $0.kind == .social && $0.status == .unverified && $0.strength <= 0.3 })
+        XCTAssertTrue(found.allSatisfy { $0.reason.contains("official") }, "every finding says why it was kept")
+        let q = f.requests.first!.url!.absoluteString.lowercased()
+        XCTAssertTrue(q.contains("site%3ax.com") || q.contains("site:x.com") || q.contains("site%3a"), "restricted to social platforms")
+        // Confirming a social profile files it with the profile's citations; never a photo or content copy.
+        var ledger = RecordsLedger()
+        let p = try ledger.addProfile(name: "Jane Q. Doe", role: "Chief of Police", citation: cite)
+        ledger.findings = found.map { var x = $0; x.profileID = p.id; return x }
+        try ledger.confirmFinding(id: ledger.findings[0].id)
+        XCTAssertEqual(ledger.profiles[0].citations.count, 2); XCTAssertTrue(ledger.profiles[0].photos.isEmpty)
+    }
 }

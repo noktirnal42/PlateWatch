@@ -6,7 +6,10 @@ import PlateKit
 /// A name match alone can be a namesake, so every finding carries a capped strength and the reason it was kept.
 public struct OfficialFinding: Sendable, Identifiable, Hashable, Codable {
     public static let ceiling = 0.5
-    public enum Kind: String, Sendable, Codable { case website, photo }
+    public enum Kind: String, Sendable, Codable { case website, photo
+        /// A public social-media profile that names the person with an official role. Only its address and the search result's own
+        /// title/description are kept; the profile's content is never fetched or stored.
+        case social }
     public enum Status: String, Sendable, Codable { case unverified, confirmed, dismissed }
 
     public let id: UUID
@@ -218,6 +221,46 @@ public struct LocalNewsProvider: FindingProvider {
     }
 }
 
+/// Public social-media profiles through the same Brave Search key (platform APIs need logins we do not use). Owner policy 2026-12-01:
+/// **official-capacity profiles only**. A result is kept only when its title or description names the person *and* an official role
+/// (chief, officer, department…), it is a personal/professional profile (not the department's own account, not a post), and it is on
+/// a known platform. Everything is an unverified finding; nothing is fetched from the profile, no photos, no friends/family/personal text.
+public struct SocialProfileProvider: FindingProvider {
+    public let name = "Social media (official-capacity profiles)"
+    static let platforms = ["x.com", "twitter.com", "facebook.com", "instagram.com", "linkedin.com", "youtube.com", "tiktok.com", "threads.net", "bsky.app"]
+    /// Words that mark personal/family content: such a result is never kept even if the person is named.
+    static let personal = ["birthday", "family", "wedding", "my kids", "photos", "wife", "husband", "daughter", "son ", "home address", "vacation"]
+    private let fetcher: HTTPFetching
+    private let apiKey: String?
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), apiKey: String?) { self.fetcher = fetcher; self.apiKey = apiKey }
+
+    public func findings(for profile: OfficialProfile, now: Date) async throws -> [OfficialFinding] {
+        let tokens = NameMatch.tokens(profile.name)
+        guard let apiKey, !apiKey.isEmpty, tokens.count >= 2 else { return [] }
+        var c = URLComponents(string: "https://api.search.brave.com/res/v1/web/search")!
+        let sites = ["x.com", "linkedin.com", "facebook.com", "instagram.com"].map { "site:\($0)" }.joined(separator: " OR ")
+        c.queryItems = [.init(name: "q", value: "\"\(tokens.joined(separator: " "))\" (police OR sheriff OR chief OR officer OR deputy) (\(sites))"), .init(name: "count", value: "10")]
+        var r = URLRequest(url: c.url!)
+        r.setValue(apiKey, forHTTPHeaderField: "X-Subscription-Token"); r.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, status) = try await fetcher.fetch(r)
+        guard status == 200, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CourtClientError.http(status) }
+        let results = (((o["web"] as? [String: Any])?["results"]) as? [[String: Any]]) ?? []
+        return results.compactMap { item in
+            guard let title = item["title"] as? String, let u = (item["url"] as? String).flatMap(URL.init(string:)), u.scheme == "https",
+                  let host = u.host?.lowercased(), Self.platforms.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
+            let text = title + " " + (item["description"] as? String ?? "")
+            let lower = text.lowercased()
+            guard NameMatch.containsFullName(text, name: profile.name), NameMatch.hasContext(text),
+                  !Self.personal.contains(where: lower.contains) else { return nil }
+            // A department's own account names the department, not the person; a post URL is content, not a profile.
+            guard !u.path.lowercased().contains("/status/"), !u.path.lowercased().contains("/posts/"), !u.path.lowercased().contains("/p/") else { return nil }
+            return OfficialFinding(profileID: profile.id, kind: .social, title: title, url: u,
+                reason: "Public \(host) profile naming the person with an official role (check it is the same person and an official/professional account)",
+                strength: 0.3, citation: SourceCitation(sourceType: .newsReport, url: u, retrievedAt: now, excerptHashSHA256: Hashing.sha256Hex(text)), at: now)
+        }
+    }
+}
+
 public struct FindingsReport: Sendable, Equatable {
     public var added = 0, skipped = 0
     /// "<source>: <why>" for each source that failed this run (retried next time); the other sources still ran.
@@ -263,7 +306,7 @@ public extension RecordsLedger {
             if let image = f.imageURL, !profiles[p].photos.contains(where: { $0.url == image }) {
                 profiles[p].photos.append(.init(url: image, citation: f.citation))
             }
-        case .website:
+        case .website, .social:
             if !profiles[p].citations.contains(where: { $0.url == f.citation.url }) { profiles[p].citations.append(f.citation) }
         }
         findings[i].status = .confirmed

@@ -332,7 +332,7 @@ optional "Scan all pending cases" setting reads every pending lawsuit (off by de
 | Your followed RSS feeds | unverified news findings | built |
 | Brave Search (optional key in Settings) | unverified web findings | built, needs a key |
 | Rosters / payroll (Socrata) | roster-name evidence, same state only | live-tested |
-Not searched: **social media** (see below), data brokers, DMV or any private-records source (Rule 6 forbids them), paid PACER.
+Social profiles (owner-authorised 2026-12-01; official-capacity only, unverified, needs the Brave key): `SocialProfileProvider`. Not searched: data brokers, DMV or any private-records source (Rule 6 forbids them), paid PACER.
 
 **Who gets a file automatically** (individual *defendants* only — never plaintiffs, organisations, lone surnames or "John Doe"):
 1. same name as an existing official → the case is attached to that file;
@@ -352,10 +352,8 @@ are LZFSE-compressed with a length + SHA-256 header (damage is detected, not dis
 purgeable cache under the real file name when opened. Photos are linked, not stored.
 
 **Not built / declined**
-- **Social media:** LEGAL-ETHICS Rule 6 allows only official/department publications and public-interest publishers, never personal social
-  media. Searching or scraping social platforms for officers is therefore not implemented; adding official agency accounts discovered from
-  agency pages would need an owner decision on the rule.
-- **"Tracking" an officer's vehicle:** a confirmed unit link attaches the fleet vehicle to the file, but the location firewall
-  (`UnitRecordsIndex` takes no place, time or camera) stays: no per-person sightings, maps or alerts. Changing that is a Rule 6 amendment.
+- **Social media:** now authorised by the owner and implemented in a bounded form (see LEGAL-ETHICS addendum 2026-12-01 (2)).
+- **"Tracking" an officer's vehicle:** a confirmed unit link attaches the fleet vehicle to the file. Per-person location history, maps and alerts are
+  deliberately not implemented even though the owner authorised tracking (LEGAL-ETHICS addendum 2026-12-01 (2)); vehicle-level watching is the alternative.
 - Website snapshots/screenshots of pages are not captured automatically (files can be added by hand); exporting a whole officer file as one
   archive is not built.

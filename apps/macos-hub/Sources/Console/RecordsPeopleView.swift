@@ -78,6 +78,9 @@ struct RecordsPeopleView: View {
                     }.disabled(workspace.researching.contains(p.id))
                     Text(workspace.ledger.researchedAt[p.id.uuidString].map { "Last researched \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not researched yet")
                         .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Social profiles", isOn: Binding(get: { workspace.includeSocialProfiles }, set: { workspace.includeSocialProfiles = $0 }))
+                        .toggleStyle(.checkbox).font(.caption)
+                        .help("Also look for public social-media profiles that name the person with an official role. Needs the Brave Search key; results are unverified links only (no content or photos are fetched).")
                     Toggle("Scan all pending cases", isOn: Binding(get: { workspace.scanAllInboxCases }, set: { workspace.scanAllInboxCases = $0 }))
                         .toggleStyle(.checkbox).font(.caption)
                         .help("Off: only pending Inbox cases that research linked to an officer you watch are read for co-defendants. On: every pending lawsuit is read, which can start many files at once.")
@@ -150,7 +153,7 @@ struct RecordsPeopleView: View {
                                 HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Link(f.title, destination: f.url).font(.caption).lineLimit(2)
-                                        Text("\(f.kind == .photo ? "photo" : "page") · \(f.url.host ?? "") · \(Int(f.strength * 100))%\(f.license.map { " · \($0)" } ?? "") — \(f.reason)")
+                                        Text("\(f.kind == .photo ? "photo" : f.kind == .social ? "social profile" : "page") · \(f.url.host ?? "") · \(Int(f.strength * 100))%\(f.license.map { " · \($0)" } ?? "") — \(f.reason)")
                                             .font(.caption2).foregroundStyle(.secondary).lineLimit(3)
                                     }
                                     Spacer(minLength: 4)
