@@ -113,15 +113,18 @@ struct RecordsPeopleView: View {
                 }
                 let docs = workspace.ledger.artifacts(for: p.id)
                 let pages = workspace.ledger.fileContents(for: p.id).pages
-                if !docs.isEmpty || !pages.isEmpty {
+                do {
                     GroupBox("Documents & exhibits (\(docs.count))\(pages.isEmpty ? "" : " · \(pages.count) confirmed page(s)")") {
                         VStack(alignment: .leading, spacing: 4) {
+                            Button("Add files…", systemImage: "paperclip") { addFiles(to: p.id) }.controlSize(.small)
                             ForEach(docs.prefix(40)) { a in
                                 HStack {
                                     Image(systemName: a.kind == .exhibit ? "paperclip" : "doc.text").foregroundStyle(.secondary).frame(width: 16)
                                     VStack(alignment: .leading, spacing: 0) {
                                         Text(a.title).font(.caption).lineLimit(2)
-                                        Text([a.kind.rawValue, a.pageCount.map { "\($0) p." }, a.hasLocalCopy ? "copy saved" : nil].compactMap { $0 }.joined(separator: " · "))
+                                        Text([a.kind.rawValue, a.pageCount.map { "\($0) p." },
+                                              a.hasLocalCopy ? "copy saved" + (a.storedBytes.map { " (\(ByteCountFormatter.string(fromByteCount: Int64(a.localBytes ?? 0), countStyle: .file)) → \(ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)))" } ?? "") : nil]
+                                            .compactMap { $0 }.joined(separator: " · "))
                                             .font(.caption2).foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 4)
@@ -224,6 +227,13 @@ struct RecordsPeopleView: View {
                 if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.red) }
             }.padding().frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func addFiles(to id: UUID) {
+        let panel = NSOpenPanel(); panel.allowsMultipleSelection = true; panel.canChooseDirectories = false
+        panel.message = "Choose attachments, screenshots, saved pages or photos to keep in this officer's file. They are stored compressed on this Mac."
+        guard panel.runModal() == .OK else { return }
+        workspace.addFiles(panel.urls, to: id)
     }
 
     private func propose(_ p: OfficialProfile) {

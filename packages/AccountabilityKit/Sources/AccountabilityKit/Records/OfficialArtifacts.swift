@@ -4,7 +4,8 @@ import PlateKit
 /// A document or exhibit from a case attached to an official's file (a filing, an exhibit, a transcript). It is *linked* to its public
 /// source and can optionally be saved as a local copy (court archive PDFs only) so the file keeps working if the source disappears.
 public struct OfficialArtifact: Sendable, Identifiable, Hashable, Codable {
-    public enum Kind: String, Sendable, Codable { case document, exhibit }
+    /// `file` is anything the operator adds by hand (an attachment, a screenshot, a saved page).
+    public enum Kind: String, Sendable, Codable { case document, exhibit, file }
     public let id: UUID
     public var profileID: OfficialProfile.ID
     public var incidentID: IncidentRecord.ID?
@@ -18,6 +19,9 @@ public struct OfficialArtifact: Sendable, Identifiable, Hashable, Codable {
     public var localFileName: String?
     public var localSHA256: String?
     public var localBytes: Int?
+    /// Size on disk after compression, and the file's original name (for opening it under its real name).
+    public var storedBytes: Int?
+    public var originalFileName: String?
 
     public var hasLocalCopy: Bool { localFileName != nil }
 
@@ -27,8 +31,9 @@ public struct OfficialArtifact: Sendable, Identifiable, Hashable, Codable {
         self.pageCount = pageCount; self.citation = citation; self.at = at
     }
 
-    public mutating func recordCopy(fileName: String, sha256: String, bytes: Int) {
+    public mutating func recordCopy(fileName: String, sha256: String, bytes: Int, storedBytes: Int? = nil, originalName: String? = nil) {
         localFileName = fileName; localSHA256 = sha256; localBytes = bytes
+        self.storedBytes = storedBytes; originalFileName = originalName
     }
 
     /// Copies are only taken from the court archive's file host, over https, and only for files (not docket pages).

@@ -169,8 +169,15 @@ public extension RecordsLedger {
     @discardableResult
     mutating func identifyOfficers(inCandidate candidate: RecordCandidate, parties: [CaseParty], roster: RosterNameIndex,
                                    linkedOfficer: OfficialProfile.ID?, now: Date = Date()) -> CaseOfficerReport {
-        identify(caseKey: Self.key(candidate), reference: candidate.reference, citation: candidate.citation, incidentID: nil,
-                 parties: parties, roster: roster, linkedOfficer: linkedOfficer, now: now)
+        // A lead from a shared surname proves nothing about the case. The case counts as "involving a watched officer" only when that
+        // officer is himself named as an individual defendant.
+        let confirmed = linkedOfficer.flatMap { id -> OfficialProfile.ID? in
+            guard let name = profiles.first(where: { $0.id == id })?.name else { return nil }
+            let key = CaseOfficerFinder.key(name)
+            return CaseOfficerFinder.individualDefendants(parties).contains { CaseOfficerFinder.key($0.name) == key } ? id : nil
+        }
+        return identify(caseKey: Self.key(candidate), reference: candidate.reference, citation: candidate.citation, incidentID: nil,
+                        parties: parties, roster: roster, linkedOfficer: confirmed, now: now)
     }
 
     /// The rule, in one place. For each **individual defendant** (never a plaintiff, an organisation or a lone surname):

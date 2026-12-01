@@ -168,4 +168,16 @@ final class CaseOfficerTests: XCTestCase {
         ledger.markIdentified(caseKey: rec.id.uuidString, now: now)
         XCTAssertTrue(ledger.wasIdentified(caseKey: rec.id.uuidString))
     }
+
+    func testASurnameLeadAloneDoesNotMakeCoDefendantsOfAPendingCaseOfficers() throws {
+        var ledger = RecordsLedger()
+        let watched = try ledger.addProfile(name: "Joseph Salvaggio", role: "Chief", citation: SourceCitation(sourceType: .agencyRoster, url: URL(string: "https://pd.example.gov/s")))
+        ledger.add([RecordCandidate(kind: .lawsuit, reference: "1:99-cv-1", releasedBy: "Court", excerpt: "Roe v. Nino Salvaggio — 1:99-cv-1 — Court",
+                                    citation: SourceCitation(sourceType: .courtDocket, url: docket, excerptHashSHA256: "n"))])
+        // A different Salvaggio and a private co-defendant: the watched officer is not a party, so nothing is inferred.
+        let parties = [CaseParty(name: "Nino Salvaggio", role: "Defendant"), CaseParty(name: "Pat Unknown", role: "Defendant")]
+        let r = ledger.identifyOfficers(inCandidate: ledger.candidates[0], parties: parties, roster: RosterNameIndex(entries: []), linkedOfficer: watched.id, now: now)
+        XCTAssertEqual(r.filesStarted, 0); XCTAssertEqual(r.proposed, 2)
+        XCTAssertEqual(ledger.profiles.count, 1)
+    }
 }

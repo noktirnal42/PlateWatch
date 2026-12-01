@@ -4,6 +4,7 @@ import CryptoKit
 import FeedIngest
 import Foundation
 import Observation
+import PlateKit
 import Security
 
 /// Optional accounts for the court sources. Values live in the macOS Keychain only (never UserDefaults, never the
@@ -104,6 +105,7 @@ final class RecordsWorkspace {
             ledger.leads = l.leads; ledger.researchedAt = l.researchedAt
             for c in l.candidates where !ledger.candidates.contains(where: { RecordsLedger.key($0) == RecordsLedger.key(c) }) { ledger.candidates.append(c) }
             for incident in ledger.incidents where incident.subjectID == id && incident.kind == .lawsuit { await collectArtifacts(forIncident: incident.id) }
+            await identifyAttachedCases()
             await identifyOfficersInInbox()
             // Websites, news and photos: unverified findings filed on the official's page.
             var providers: [FindingProvider] = [WikipediaProvider(), GDELTNewsProvider(), LocalNewsProvider(items: rss.items)]
@@ -128,16 +130,27 @@ final class RecordsWorkspace {
         lastResearchNote = "Case \(incident.reference): \(r.added) document(s)/exhibit(s) filed on the officer's page."
     }
 
-    // MARK: Local copies of court documents (court archive PDFs only)
+    // MARK: Compressed local copies (court archive PDFs, and files the operator adds)
 
-    private var artifactDirectory: URL { directory.appendingPathComponent("artifacts", isDirectory: true) }
+    private var vault: ArtifactVault {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("PlateWatchHub/opened", isDirectory: true)
+        return ArtifactVault(directory: directory.appendingPathComponent("artifacts", isDirectory: true), cacheDirectory: caches)
+    }
 
-    func localURL(for a: OfficialArtifact) -> URL? { a.localFileName.map { artifactDirectory.appendingPathComponent($0) } }
+    /// Opens the saved copy (extracted on the fly from its compressed container into a cache folder) or, without one, the public source.
+    func open(_ a: OfficialArtifact) {
+        if let stored = a.localFileName,
+           let url = try? vault.openableURL(fileName: stored, displayName: a.originalFileName ?? (a.title.hasSuffix(".pdf") ? a.title : a.title + ".pdf")) {
+            NSWorkspace.shared.open(url); return
+        }
+        if a.url.scheme == "https" { NSWorkspace.shared.open(a.url) }
+        else { lastResearchNote = "The saved copy of “\(a.title)” could not be read (missing or damaged); it was not opened." }
+    }
 
-    /// Opens the saved copy if there is one, otherwise the public source in the default browser.
-    func open(_ a: OfficialArtifact) { NSWorkspace.shared.open(localURL(for: a).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } ?? a.url) }
+    /// Removes extracted copies older than a day; the compressed originals stay in the vault.
+    func purgeOpenedCache() { vault.purgeCache(olderThan: 86_400) }
 
-    /// Saves a local copy of a court archive PDF (https, court archive host only, ≤25 MB, must be a PDF) with its SHA-256.
+    /// Saves a local, compressed copy of a court archive PDF (https, court archive host only, ≤25 MB, must be a PDF) with its SHA-256.
     func saveCopy(_ id: UUID) async {
         guard let i = ledger.artifacts.firstIndex(where: { $0.id == id }), OfficialArtifact.isSavable(ledger.artifacts[i].url) else {
             lastResearchNote = "This document is a link only (it is not an archived PDF)."; return
@@ -148,17 +161,31 @@ final class RecordsWorkspace {
             let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             guard data.count <= OfficialArtifact.maxCopyBytes, data.prefix(5) == Data("%PDF-".utf8) else { throw URLError(.cannotParseResponse) }
-            try FileManager.default.createDirectory(at: artifactDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            let name = "\(ledger.artifacts[i].id.uuidString).pdf"
-            let url = artifactDirectory.appendingPathComponent(name)
-            try data.write(to: url, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            ledger.artifacts[i].recordCopy(fileName: name, sha256: hash, bytes: data.count)
-            lastResearchNote = "Saved a copy of “\(ledger.artifacts[i].title)” (\(data.count / 1024) KB)."
+            let name = ledger.artifacts[i].title.replacingOccurrences(of: "/", with: "-").prefix(80) + ".pdf"
+            let stored = try vault.store(data, originalName: String(name))
+            ledger.artifacts[i].recordCopy(fileName: stored.fileName, sha256: stored.sha256, bytes: stored.originalBytes,
+                                           storedBytes: stored.storedBytes, originalName: String(name))
+            lastResearchNote = "Saved a copy of “\(ledger.artifacts[i].title)” (\(stored.originalBytes / 1024) KB → \(stored.storedBytes / 1024) KB compressed)."
         } catch {
             lastResearchNote = "Could not save a copy (the court archive may block automated downloads): open the source instead."
         }
+    }
+
+    /// Adds files the operator chooses (attachments, screenshots, saved pages, photos…) to an officer's file. They are stored compressed,
+    /// by content hash, and open under their real names.
+    func addFiles(_ urls: [URL], to profileID: UUID) {
+        var added = 0, skipped = 0, saved = 0
+        for url in urls {
+            guard let data = try? Data(contentsOf: url), data.count <= ArtifactVault.maxFileBytes,
+                  let stored = try? vault.store(data, originalName: url.lastPathComponent) else { skipped += 1; continue }
+            if ledger.artifacts.contains(where: { $0.profileID == profileID && $0.localSHA256 == stored.sha256 }) { skipped += 1; continue }
+            var a = OfficialArtifact(profileID: profileID, kind: .file, title: url.lastPathComponent,
+                                     url: URL(string: "platewatch-artifact://\(stored.sha256)")!, citation: SourceCitation(sourceType: .communityVerified), at: Date())
+            a.recordCopy(fileName: stored.fileName, sha256: stored.sha256, bytes: stored.originalBytes, storedBytes: stored.storedBytes, originalName: url.lastPathComponent)
+            ledger.artifacts.append(a); added += 1; saved += stored.originalBytes - stored.storedBytes
+        }
+        lastResearchNote = "Added \(added) file(s) to the file" + (skipped > 0 ? " (\(skipped) skipped: unreadable, too large or already there)" : "")
+            + (saved > 0 ? "; compression saved \(saved / 1024) KB." : ".")
     }
 
     /// Parties of a case: from CourtListener when a token is stored, otherwise the full-named defendants in the caption (the text
@@ -207,6 +234,15 @@ final class RecordsWorkspace {
         let r = l.identifyOfficers(inCandidate: c, parties: people, roster: rosterNameIndex(), linkedOfficer: lead?.profileID)
         l.markIdentified(caseKey: key)
         mergeCaseResults(l); note(r, c.reference)
+    }
+
+    /// Reads the parties of every watched case attached to an officer that has not been read yet (cases attached before this existed,
+    /// or whose party list was not available earlier).
+    func identifyAttachedCases() async {
+        for incident in ledger.incidents where incident.kind == .lawsuit && incident.subjectID != nil && !ledger.wasIdentified(caseKey: incident.id.uuidString) {
+            await identifyOfficers(inIncident: incident.id)
+            try? await Task.sleep(for: .seconds(1))
+        }
     }
 
     /// Scans the pending cases that research linked to an officer (and, if enabled, every pending lawsuit), a few per pass.
@@ -384,7 +420,7 @@ final class RecordsWorkspace {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.checkCitedSources()
-                if self.autoResearchOfficials { await self.researchDueOfficials() }
+                if self.autoResearchOfficials { await self.researchDueOfficials(); await self.identifyAttachedCases(); await self.identifyOfficersInInbox() }
                 try? await Task.sleep(for: .seconds(6 * 3600))
             }
         }
