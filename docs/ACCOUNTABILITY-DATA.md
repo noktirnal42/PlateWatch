@@ -249,5 +249,24 @@ pending `PersonLink` → human decision in Hub → People ("Proposed links await
   different official; the queue shows a warning.
 - Old ledgers without the `rejection` field still decode. `UnitRecordsIndex` still shows only confirmed, unrejected links.
 
-Tests: `LinkReviewTests` (6). Not yet done: wiring agent/NVIDIA research output into `ingest`, a persisted decision audit
-trail. (Owner decision 2026-12-01: this is a single-operator project, so no second-reviewer requirement is planned.)
+Tests: `LinkReviewTests` (7). Agent proposals reach `ingest` through the MCP `platewatch_links_propose` tool
+(AGENT-INTEGRATION.md). Owner decision 2026-12-01: this is a single-operator project, so no second-reviewer requirement is planned.
+
+### Decision audit trail (2026-12-01)
+Every change to a unit link appends a `LinkAuditEntry` to `RecordsLedger.audit`: proposed, source added, confirmed, rejected,
+reopened, revoked, removed (takedown). Each entry has a time, the link and official IDs, unit, agency key, the reason (required
+for reject/revoke) and the cited URL it rests on. It holds no name, location, sighting time or image. Failed actions and
+no-op re-proposals add nothing; the log is capped at 5,000 newest entries, survives profile removal (a takedown is itself an
+entry), and ledgers saved earlier decode with an empty log. Hub → Records → People shows the latest eight per official.
+Tests: `LinkAuditTests` (3).
+
+### Cited-source watcher (2026-12-01)
+`SourceWatcher` re-fetches only URLs the local ledger already cites (`RecordsLedger.citedURLs()`), and only public https hosts
+(no IP literals, localhost, `.local`/`.internal`, credentials or custom ports). Each page is checked at most once per ~20 h,
+50 pages per run, with conditional requests (ETag / Last-Modified), an identifying User-Agent, a pause between requests, a
+2 MB hash cap, and the run stops on a 429. First fetch records a baseline hash; later states are `unchanged`, `changed`
+(different content), `gone` (404/410) and `unreachable` (two failures in a row). A change means *look again* — dynamic
+pages can change without the cited fact changing — and **Reviewed** adopts the new content as the baseline. Hub → Records →
+People → "Cited sources — still there?" has Check now and the flagged list. State is stored locally in `source-watch.json`.
+Tests: `SourceWatchTests` (6). Not done: a scheduled daily run (manual button only), robots.txt checks for cited pages,
+and showing a flag next to a record in Review.

@@ -105,11 +105,16 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
     public var profiles: [OfficialProfile]
     public var links: [PersonLink]
     public var rosterCandidates: [RosterCandidate]
+    /// Append-only history of decisions on unit links (who/what/why/source). Local only; holds no names or locations.
+    public var audit: [LinkAuditEntry]
+
+    public static let maxAuditEntries = 5000
 
     public init(candidates: [RecordCandidate] = [], incidents: [IncidentRecord] = [],
-                profiles: [OfficialProfile] = [], links: [PersonLink] = [], rosterCandidates: [RosterCandidate] = []) {
+                profiles: [OfficialProfile] = [], links: [PersonLink] = [], rosterCandidates: [RosterCandidate] = [],
+                audit: [LinkAuditEntry] = []) {
         self.candidates = candidates; self.incidents = incidents; self.profiles = profiles; self.links = links
-        self.rosterCandidates = rosterCandidates
+        self.rosterCandidates = rosterCandidates; self.audit = audit
     }
 
     /// Tolerates ledgers saved before a field existed (they decode with the missing arrays empty).
@@ -120,7 +125,16 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         profiles = try c.decodeIfPresent([OfficialProfile].self, forKey: .profiles) ?? []
         links = try c.decodeIfPresent([PersonLink].self, forKey: .links) ?? []
         rosterCandidates = try c.decodeIfPresent([RosterCandidate].self, forKey: .rosterCandidates) ?? []
+        audit = try c.decodeIfPresent([LinkAuditEntry].self, forKey: .audit) ?? []
     }
+
+    mutating func record(_ action: LinkAuditEntry.Action, link: PersonLink, reason: String? = nil, source: SourceCitation? = nil) {
+        audit.append(LinkAuditEntry(action: action, link: link, reason: reason, source: source))
+        if audit.count > Self.maxAuditEntries { audit.removeFirst(audit.count - Self.maxAuditEntries) }
+    }
+
+    /// Decisions on one link, oldest first.
+    public func history(for linkID: PersonLink.ID) -> [LinkAuditEntry] { audit.filter { $0.linkID == linkID } }
 
     /// Adds new candidates, skipping any whose (kind, reference, citation hash) is already present.
     @discardableResult
@@ -170,13 +184,17 @@ public extension RecordsLedger {
         let capped = min(confidence, 0.95)
         if let i = links.firstIndex(where: { Self.sameClaim($0, profileID, unit, agency) }) {
             guard links[i].rejection == nil else { throw PeopleError.linkRejected }
-            if !links[i].citations.contains(where: { Self.sameSource($0, citation) }) { links[i].citations.append(citation) }
+            if !links[i].citations.contains(where: { Self.sameSource($0, citation) }) {
+                links[i].citations.append(citation)
+                record(.sourceAdded, link: links[i], source: citation)
+            }
             if !links[i].isModeratorConfirmed { links[i].confidence = max(links[i].confidence, capped) }
             return links[i]
         }
         let link = try PersonLink(officialID: profileID, unitNumber: unitNumber, agencyKey: agencyKey,
                                   confidence: capped, citations: [citation])
         links.append(link)
+        record(.proposed, link: link, source: citation)
         return link
     }
 
@@ -195,6 +213,7 @@ public extension RecordsLedger {
         guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
         guard links[i].rejection == nil else { throw PeopleError.linkRejected }
         try links[i].moderatorConfirm(additionalCitation: citation)
+        record(.confirmed, link: links[i], source: citation)
     }
 
     /// Rejects a proposed or confirmed link. The link and its citations are retained so the claim is not proposed again.
@@ -203,12 +222,14 @@ public extension RecordsLedger {
         guard !reason.isEmpty else { throw PeopleError.reasonRequired }
         guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
         links[i].reject(reason: reason, at: date)
+        record(.rejected, link: links[i], reason: reason)
     }
 
     /// Puts a rejected link back in review (it is not confirmed).
     mutating func reopenLink(id: PersonLink.ID) throws {
         guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
         links[i].reopen()
+        record(.reopened, link: links[i])
     }
 
     /// Withdraws a confirmed link from every surface and returns it to review, keeping its citations.
@@ -216,6 +237,7 @@ public extension RecordsLedger {
         guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PeopleError.reasonRequired }
         guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
         links[i].revokeConfirmation()
+        record(.revoked, link: links[i], reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// Links awaiting a human decision.
@@ -241,6 +263,7 @@ public extension RecordsLedger {
 
     /// Removes a profile and everything that points at it (takedown / correction). Records detach, they are not deleted.
     mutating func removeProfile(id: OfficialProfile.ID) {
+        for l in links where l.officialID == id { record(.removed, link: l, reason: "official removed") }
         profiles.removeAll { $0.id == id }
         links.removeAll { $0.officialID == id }
         for i in incidents.indices where incidents[i].subjectID == id { incidents[i].subjectID = nil }

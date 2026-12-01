@@ -48,6 +48,9 @@ final class RecordsWorkspace {
     var ledger: RecordsLedger { didSet { save(ledger, ledgerStore) } }
     var budget: PacerBudget { didSet { save(budget, budgetStore) } }
     var rss: RSSLibrary { didSet { save(rss, rssStore) } }
+    var sourceWatch: SourceWatchLog { didSet { save(sourceWatch, watchStore) } }
+    private(set) var checkingSources = false
+    private(set) var lastSourceReport: SourceWatcher.Report?
     private(set) var refreshingFeeds: Set<UUID> = []
     /// Minutes between automatic refreshes of every followed feed; 0 = off. Persisted in UserDefaults.
     var autoRefreshMinutes: Int = UserDefaults.standard.integer(forKey: "hubRecords_rssAutoRefreshMinutes") {
@@ -108,6 +111,7 @@ final class RecordsWorkspace {
     private let ledgerStore: JSONFileStore<RecordsLedger>
     private let budgetStore: JSONFileStore<PacerBudget>
     private let rssStore: JSONFileStore<RSSLibrary>
+    private let watchStore: JSONFileStore<SourceWatchLog>
 
     init(directory: URL = RecordsWorkspace.defaultDirectory) {
         self.directory = directory
@@ -115,14 +119,27 @@ final class RecordsWorkspace {
         ledgerStore = .init(url: directory.appendingPathComponent("ledger.json"))
         budgetStore = .init(url: directory.appendingPathComponent("pacer-budget.json"))
         rssStore = .init(url: directory.appendingPathComponent("rss-feeds.json"))
+        watchStore = .init(url: directory.appendingPathComponent("source-watch.json"))
         tracker = trackerStore.load(default: FOIATracker())
         ledger = ledgerStore.load(default: RecordsLedger())
         budget = budgetStore.load(default: PacerBudget())
         rss = rssStore.load(default: RSSLibrary())
+        sourceWatch = watchStore.load(default: SourceWatchLog())
         for source in RosterCatalog.all {
             let snap = rosterStore(source.id).load(default: RosterSnapshot(sourceID: source.id, importedAt: .distantPast, asOf: nil, entries: []))
             if !snap.entries.isEmpty { rosterSnapshots[source.id] = snap }
         }
+    }
+
+    /// Re-checks the pages the ledger cites. Reads only URLs already cited locally; at most once a day each. Manual for now.
+    func checkCitedSources() async {
+        guard !checkingSources else { return }
+        checkingSources = true
+        defer { checkingSources = false }
+        sourceWatch.sync(urls: ledger.citedURLs())
+        var log = sourceWatch
+        lastSourceReport = await SourceWatcher().check(&log)
+        sourceWatch = log
     }
 
     private func rosterStore(_ id: String) -> JSONFileStore<RosterSnapshot> {

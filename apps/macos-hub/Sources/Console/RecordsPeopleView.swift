@@ -32,6 +32,7 @@ struct RecordsPeopleView: View {
                 List(workspace.ledger.profiles, selection: $selected) { p in
                     VStack(alignment: .leading) { Text(p.name).fontWeight(.medium); Text(p.role).font(.caption).foregroundStyle(.secondary) }.tag(p.id)
                 }.frame(height: 150)
+                GroupBox("Cited sources — still there?") { sourceCheck }
                 GroupBox("Police rosters (open data)") { catalogue }
                 GroupBox("Import a roster from a CSV file") {
                     VStack(alignment: .leading) {
@@ -103,6 +104,15 @@ struct RecordsPeopleView: View {
                                 }
                             }
                         }
+                        let history = workspace.ledger.audit.filter { $0.officialID == p.id }.suffix(8)
+                        if !history.isEmpty {
+                            DisclosureGroup("Decision history (\(history.count) latest)") {
+                                ForEach(Array(history.reversed())) { e in
+                                    Text("\(e.at.formatted(date: .abbreviated, time: .shortened)) · \(e.action.rawValue) · unit \(e.unit)\(e.reason.map { " · \($0)" } ?? "")")
+                                        .font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                            }.font(.caption)
+                        }
                         HStack {
                             TextField("Reason (required to reject or revoke)", text: $reviewReason).frame(width: 220)
                             TextField("Unit no.", text: $unit).frame(width: 90)
@@ -145,6 +155,34 @@ struct RecordsPeopleView: View {
                                              citation: SourceCitation(sourceType: .agencyRoster, url: url, retrievedAt: Date()))
             unit = ""; linkURL = ""; message = ""
         } catch { message = "\(error)" }
+    }
+
+    @ViewBuilder private var sourceCheck: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Re-fetches the pages your records cite (at most once a day each, 50 per run) and flags any that changed or vanished. A change means look again, not that the record is wrong.")
+                .font(.caption2).foregroundStyle(.secondary)
+            HStack {
+                Button(workspace.checkingSources ? "Checking…" : "Check now", systemImage: "arrow.triangle.2.circlepath") {
+                    Task { await workspace.checkCitedSources() }
+                }.disabled(workspace.checkingSources)
+                Text("\(workspace.ledger.citedURLs().count) cited").font(.caption2)
+                if let r = workspace.lastSourceReport {
+                    Text("checked \(r.checked) · changed \(r.changed) · gone \(r.gone)\(r.throttled ? " · throttled, stopped" : "")").font(.caption2)
+                }
+            }
+            ForEach(workspace.sourceWatch.flagged.prefix(8)) { s in
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Link(s.url.host ?? s.url.absoluteString, destination: s.url).font(.caption).lineLimit(1)
+                        Text("\(s.state.rawValue)\(s.lastCheckedAt.map { " · \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")")
+                            .font(.caption2).foregroundStyle(s.state == .changed ? .orange : .red)
+                    }
+                    Spacer()
+                    Button("Reviewed") { workspace.sourceWatch.acknowledge(url: s.url) }.controlSize(.small)
+                }
+            }
+            if workspace.sourceWatch.flagged.count > 8 { Text("…and \(workspace.sourceWatch.flagged.count - 8) more").font(.caption2) }
+        }.padding(4)
     }
 
     @ViewBuilder private var linkQueue: some View {

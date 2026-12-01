@@ -121,7 +121,7 @@ first.
   operator-side People tab (cited profiles, hidden-until-confirmed unit links, explicit record attachment) built; opt-in
   second-person moderation is enforced for both HTML and API paths. Any publication path remains external/deployment-gated.
   Moderator audit entries carry a non-reversible reviewer fingerprint, and `REQUIRE_SECOND_REVIEW=1` enforces distinct reviewers for approval.
-- 🟡 Review-to-link queue (2026-12-01): deduplicated proposals, retained rejections, revoke, conflict flags, capped-confidence research intake; agent output not yet wired to intake
+- 🟡 Review-to-link queue (2026-12-01): deduplicated proposals, retained rejections, revoke, conflict flags, capped-confidence research intake; agent proposals via MCP, decision audit trail and cited-source watcher added (manual run)
 - ✅ FOIA request tracker (Hub: Requests tab — due dates, appeal text, cited releases)
 - 🟡 Aggregation of existing public-interest publishers (cite-first, no
   re-hosting without attribution) — Hub Records → Feeds RSS/Atom reader built (2026-10-18): https-only
