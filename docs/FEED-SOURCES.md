@@ -304,3 +304,22 @@ Live snapshot receipt time is separate from analysis time. Identical image bytes
 retain their content-change time and eventually show an “image unchanged” notice.
 This does not prove an upstream outage; a static scene can also stay identical.
 Hashes/timestamps are transient local state and no additional image data is stored.
+
+## Socrata app token (optional) — 2026-12-01
+
+Socrata / Tyler Data & Insights portals (Austin and Calgary camera catalogues, the police-roster open-data importers) work
+**without any key**. An *app token* only identifies this app so Socrata throttles it apart from the shared anonymous pool; it
+unlocks no data. Add one only if imports fail with HTTP 429.
+
+- Get one: Socrata's [Generating App Tokens and API Keys](https://support.socrata.com/hc/en-us/articles/210138558-Generating-App-Tokens-and-API-Keys)
+  (Developer Settings on your portal account). Make a **separate token named for PlateWatch**; do not reuse another app's.
+  You need the *app token* (a short string), not the key-ID/secret pair, which is for writes and private data.
+- Enter it in Hub → Settings → Source API keys → "Socrata open-data portals". It is stored in the Keychain only
+  (this device, when unlocked); never in the repo, UserDefaults, logs or chat.
+- Implementation: `AccountabilityKit.SocrataAppToken` attaches `X-App-Token` only to **https** requests whose path starts with
+  `/resource/` or `/api/`, drops any token that is not 8–64 alphanumeric characters (also blocks header injection), and is used
+  by `RosterFetcher` (every page) and the Austin camera import. Camera image hosts never receive it.
+- A 429 from a roster import now says Socrata is throttling and points to this setting.
+- Tests: `SocrataTokenTests` (valid/invalid tokens, https/path scoping, per-page header, optional use, throttle status).
+  Not yet exercised against a live portal with a real token — do that once the token exists: import one roster with and
+  without it and compare 429 behaviour.

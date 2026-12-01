@@ -1,3 +1,4 @@
+import AccountabilityKit
 import CaptureKit
 import FeedIngest
 import Network
@@ -199,6 +200,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
         var request = URLRequest(url: components.url!)
         request.setValue(FeedRunner.userAgent, forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 60
+        request = SocrataAppToken.apply(SourceCredentials.socrataToken, to: request)
         do {
             let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }

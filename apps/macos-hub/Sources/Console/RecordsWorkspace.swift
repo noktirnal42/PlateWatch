@@ -134,12 +134,12 @@ final class RecordsWorkspace {
         rosterProgress[source.id] = 0
         defer { rosterProgress[source.id] = nil }
         do {
-            let snap = try await RosterFetcher().fetch(source) { n in Task { @MainActor in RecordsWorkspace.shared.rosterProgress[source.id] = n } }
+            let snap = try await RosterFetcher(appToken: SourceCredentials.socrataToken).fetch(source) { n in Task { @MainActor in RecordsWorkspace.shared.rosterProgress[source.id] = n } }
             try rosterStore(source.id).save(snap)
             rosterSnapshots[source.id] = snap
             lastError = ""
             return snap.entries.count
-        } catch { lastError = "Roster import failed (\(source.title)): \(error)"; return 0 }
+        } catch { lastError = "Roster import failed (\(source.title)): \(error)\((error as? RosterFetcher.FetchError) == .http(429) ? " — Socrata is throttling; add an app token in Settings › Source API keys or retry later." : "")"; return 0 }
     }
 
     func addOfficial(_ entry: RosterSnapshot.Entry, from source: RosterSource) -> OfficialProfile? {

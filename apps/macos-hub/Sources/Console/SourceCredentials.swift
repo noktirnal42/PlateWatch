@@ -17,7 +17,15 @@ enum SourceCredentials {
         let note: String
     }
 
+    /// Optional Socrata / Tyler Data & Insights app token. Not a login: it only lets Socrata throttle this app separately.
+    /// Every Socrata import works without it; see `SocrataAppToken` for where it may be sent.
+    static let socrataID = "socrata"
+    static var socrataToken: String? { key(for: socrataID) }
+
     static let providers: [Provider] = [
+        Provider(id: socrataID, name: "Socrata open-data portals (optional app token)",
+                 signupURL: URL(string: "https://support.socrata.com/hc/en-us/articles/210138558-Generating-App-Tokens-and-API-Keys")!,
+                 note: "Optional. Raises the request allowance for roster and camera-catalogue imports from Socrata portals (e.g. Austin, Seattle, NYC). Sent only to https /resource and /api endpoints. Imports work without it; add it if you see 429 throttling."),
         Provider(id: "az511", name: "Arizona 511",
                  signupURL: URL(string: "https://www.az511.gov/developers/doc")!,
                  note: "Statewide camera catalogue + snapshots; 10 calls / 60 s"),
