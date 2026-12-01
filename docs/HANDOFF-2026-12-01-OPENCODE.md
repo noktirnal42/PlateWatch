@@ -52,6 +52,39 @@ GDELT, followed feeds, optional web/social), compressed artifact vault, duplicat
 9. Long tail: saved-clip tracking benchmark, fleet-crop classifier, plate-state model (a separate OpenCode session is already on it), accessibility/iOS field QA,
    Socrata/Tavily live checks. See docs/PROJECT-AUDIT-2026-10-23.md and IMPROVEMENT-ANALYSIS-2026-12-01.md.
 
+## Session results — items 6–8 (OpenCode, 2026-12-01)
+
+Branch `feat/agent-officer-courtlistener`, worktree under `~/.local/share/opencode/worktree/`; the owner's Hub and
+`ledger.json` were not opened, modified or restarted, and no token was printed.
+
+6. **Agent reliability — done in code, live run not verified.** Root cause from the saved report (every Apple scenario ended
+   in `fallback summary`): the prompt's literal finish example `{"action":"finish","message":"brief evidence-based summary"}`
+   was echoed verbatim, is a placeholder, and burned the two corrections. `AgentPrompt` now shows a
+   `<one sentence quoting the verified result>` template, lists the commands already completed so they are not repeated,
+   and asks a corrected finish for a quoted value; parsing and the run-loop guards are unchanged. 26 `HubAgentCoreTests`
+   pass. The live Apple eval (`-PWAgentEval apple`) needs a rebuilt signed Hub, which replaces and restarts the owner's
+   running app — **not done**, so whether the on-device model now finishes is still unproven.
+7. **Officer files — reviewed, five defects fixed, the rest documented.** `docs/REVIEW-CASE-OFFICERS-2026-12-01.md`. The
+   owner's ~26 real files were **not** inspected (no ledger read); the review is of the rule, with synthetic ledgers. The
+   most consequential fix: roster matching was scoped to the court's state but only understood full state names, while
+   CourtListener rows carry `D. Mass.`-style abbreviations, so that step could never fire on a real docket reference.
+   Also fixed: one government keyword made businesses into agencies (auto-starting files for private co-defendants),
+   `et al.` becoming part of a name, the caption fallback inventing names from party lists, and look-alike docket hosts.
+   Open and documented: the public-capacity heuristic, namesake collisions on first+last, pending proposals frozen after a
+   case is read, the 50-party cap without pagination, and federal bodies not recognised as agencies.
+8. **CourtListener-cited pages — implemented and checked against the live API, not in the installed Hub.** A
+   `SourceSubstitute` seam in `SourceWatch.swift`; `CourtListenerDocketSource` turns `/docket/<id>/…` into
+   `/api/rest/v4/dockets/<id>/` and hashes only the identifying fields plus `date_last_filing`. Page fetches still go
+   through `SourcePolicy`; this substitute opts out of the *HTML* crawl rules because CourtListener's robots.txt disallows
+   the site for unnamed agents but advertises its REST API, which the Hub already uses. Live: anonymous request → 401,
+   the owner's Keychain token → 200 with every field the normaliser reads (docket 68132742, Miller v. Salvaggio); a 200 that
+   is not a docket counts as a failed check, never `gone`. Unit-tested with fake fetchers (`SourceWatchTests`, 15 tests).
+   The installed-Hub run awaits a rebuild and a "Check now". **Hub app built and tested** this session (`xcodegen` from
+   `/opt/homebrew/bin` plus a local gitignored `project.local.yml`): 82 tests, 5 opt-in skips, 0 failures, which compiles
+   the new `RecordsWorkspace` wiring. It was not installed, so the owner's running Hub is untouched.
+
+Also updated: `docs/ACCOUNTABILITY-DATA.md`, `docs/AGENT-INTEGRATION.md`, `docs/PROJECTS.md` (WS2/WS4 status).
+
 ## Do not
 - Add telemetry, social-media *content* scraping, DMV/broker data, person-location tracking, or automatic record acceptance/publication.
 - Run the Hub's network features at high rates (CourtListener/GDELT throttle: GDELT = 1 request / 5 s, handled by `GDELTThrottle`).
