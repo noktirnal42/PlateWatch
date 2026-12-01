@@ -185,11 +185,13 @@ def platewatch_records_import_csv(path: str, publisher: str, source_url: str, ti
 def platewatch_links_propose(official_id: str, unit: str, agency_key: str, source_url: str,
                              source_type: Literal['agencyRoster','openDataPortal','foiaRelease','officialPost','courtDocket',
                                                   'newsReport','bradyList','decertificationRegister'] = 'agencyRoster',
-                             confidence: float = 0.4) -> dict:
+                             confidence: float = 0.4, excerpt: str | None = None) -> dict:
     """Propose that a known official is assigned to a fleet unit, citing an https source. Adds a pending item to the human review
-    queue only: it cannot confirm, reject or publish, and confidence is capped at 0.6. Existing claims are merged, rejected ones skipped."""
+    queue only: it cannot confirm, reject or publish, and confidence is capped at 0.6. Existing claims are merged, rejected ones skipped.
+    Quote the sentence or row (max 600 chars) from the source that names the official and the unit: it is checked, bound to the citation by
+    hash and shown to the reviewer. A quote that does not mention both is refused; with no quote confidence is capped at 0.3."""
     return call('links.propose', id=official_id, unit=unit, agency_key=agency_key, source_url=source_url,
-                source_type=source_type, confidence=confidence)
+                source_type=source_type, confidence=confidence, excerpt=excerpt)
 
 
 @server.tool(annotations=READ)

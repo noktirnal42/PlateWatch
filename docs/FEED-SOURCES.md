@@ -323,3 +323,20 @@ unlocks no data. Add one only if imports fail with HTTP 429.
 - Tests: `SocrataTokenTests` (valid/invalid tokens, https/path scoping, per-page header, optional use, throttle status).
   Not yet exercised against a live portal with a real token — do that once the token exists: import one roster with and
   without it and compare 429 behaviour.
+
+### Creating the Socrata app token — step by step (read from Socrata's pages 2026-12-01)
+Sources: Socrata support, *Generating App Tokens and API Keys* (updated 2025-10-17), and dev.socrata.com *Application Tokens*.
+1. Sign in to your Data & Insights account on **any** Data & Insights domain (for example `evergreen.data.socrata.com`, or
+   the portal where you registered). An account is not tied to the one portal you use.
+2. Open the account menu → **Developer Settings**.
+3. Choose **Create New App Token** and fill in **Name** and **Description**, e.g. name `PlateWatch Hub`, description
+   "Read-only imports of public camera catalogues and police rosters". The name must be unique across *all* registered apps on
+   all domains, so add a suffix (your handle) if it is taken. Leave the Callback Prefix empty: it is only for OAuth apps.
+4. Copy the resulting **App Token** (a short alphanumeric string). That is the value PlateWatch wants. Do **not** use an API
+   Key ID/Secret — those stand in for your username and password, allow write access per your role, and the secret is shown once.
+5. In the Hub: Settings → Source API keys → "Socrata open-data portals" → paste → Save. It is stored in the Keychain.
+6. Verify: import one roster (Records → People → Police rosters) with and without the token; both should work, and the token
+   should only matter if anonymous requests start returning 429.
+Notes: Socrata says requests carrying a token are not throttled unless abusive, while anonymous requests share a per-IP pool;
+the token is sent as the `X-App-Token` header over https (preferred over the `$$app_token` URL parameter, which we never use);
+a leaked token lets someone else spend your quota, so rotate it in Developer Settings if it is ever pasted somewhere public.

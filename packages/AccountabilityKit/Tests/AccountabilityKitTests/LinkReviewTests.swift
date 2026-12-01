@@ -137,4 +137,41 @@ final class LinkReviewTests: XCTestCase {
         bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "D1", agencyKey: "a", sourceURL: "https://x.gov/a", sourceType: "bogus") }
         bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "", agencyKey: "a", sourceURL: "https://x.gov/a", sourceType: "agencyRoster") }
     }
+
+    func testAttributionRequiresTheExcerptToSupportTheClaim() throws {
+        let jane = try OfficialProfile(name: "Jane A. Doe", role: "Officer", citations: [roster])
+        let good = "Fleet assignments 2026: Officer J. Doe — Unit D-756 (Ford Explorer)"
+        XCTAssertEqual(AttributionCheck.evaluate(excerpt: good, unit: "D756", official: jane), .supported)
+        XCTAssertEqual(AttributionCheck.evaluate(excerpt: "Officer Doe drives unit 12", unit: "D756", official: jane),
+                       .unsupported(.unitMissing))
+        XCTAssertEqual(AttributionCheck.evaluate(excerpt: "Unit D756 is assigned to Officer Smith", unit: "D756", official: jane),
+                       .unsupported(.nameMissing))
+        XCTAssertEqual(AttributionCheck.evaluate(excerpt: nil, unit: "D756", official: jane), .noExcerpt)
+        XCTAssertEqual(AttributionCheck.evaluate(excerpt: "   ", unit: "D756", official: jane), .noExcerpt)
+        // The unit must be a whole token: D7561 is not D756.
+        XCTAssertEqual(AttributionCheck.evaluate(excerpt: "Doe: D7561", unit: "D756", official: jane), .unsupported(.unitMissing))
+    }
+
+    func testProposalsWithoutSupportingExcerptsAreCappedOrRefused() throws {
+        var ledger = RecordsLedger()
+        let jane = try ledger.addProfile(name: "Jane Doe", role: "Officer", citation: roster)
+        func proposal(_ unit: String, excerpt: String?, confidence: Double = 0.6) throws -> ResearchLinkProposal {
+            try ResearchLinkProposal.make(profileID: jane.id.uuidString, unit: unit, agencyKey: "example-pd",
+                                          sourceURL: "https://pd.example.gov/fleet", sourceType: "agencyRoster",
+                                          confidence: confidence, excerpt: excerpt)
+        }
+        let known = ledger.profiles
+        let report = ledger.ingest([
+            try proposal("D1", excerpt: "Jane Doe — unit D1"),   // supported: keeps its confidence, excerpt hash cited
+            try proposal("D2", excerpt: nil),                    // no excerpt: capped low
+            try proposal("D3", excerpt: "Smith — unit D3"),      // does not name her: refused
+        ], official: { id in known.first { $0.id == id } })
+        XCTAssertEqual(report.proposed, 2); XCTAssertEqual(report.invalid, 1)
+        let d1 = try XCTUnwrap(ledger.links.first { $0.unitNumber == "D1" }), d2 = try XCTUnwrap(ledger.links.first { $0.unitNumber == "D2" })
+        XCTAssertEqual(d1.confidence, 0.6, accuracy: 0.001)
+        XCTAssertNotNil(d1.citations.last?.excerptHashSHA256, "the quoted text is bound to the citation by hash")
+        XCTAssertLessThanOrEqual(d2.confidence, ResearchLinkProposal.unverifiedCeiling)
+        XCTAssertEqual(ledger.audit.first { $0.unit == "D1" }?.evidence, "Jane Doe — unit D1")
+        XCTAssertNil(ledger.audit.first { $0.unit == "D2" }?.evidence)
+    }
 }

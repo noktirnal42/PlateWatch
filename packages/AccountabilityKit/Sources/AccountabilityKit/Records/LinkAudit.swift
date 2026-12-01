@@ -17,6 +17,8 @@ public struct LinkAuditEntry: Sendable, Identifiable, Hashable, Codable {
     public var reason: String?
     /// The cited URL (or the source type when the citation has no URL) that the decision rests on.
     public var source: String?
+    /// For machine-proposed links: the text quoted from the source that supported the claim (≤300 characters).
+    public var evidence: String?
 
     public init(id: UUID = UUID(), at: Date = Date(), action: Action, link: PersonLink, reason: String? = nil, source: SourceCitation? = nil) {
         self.id = id; self.at = at; self.action = action; self.linkID = link.id; self.officialID = link.officialID

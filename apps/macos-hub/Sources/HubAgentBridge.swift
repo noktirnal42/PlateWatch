@@ -227,13 +227,14 @@ final class HubAgentBridge {
                   let type = args.source_type else { throw BridgeFailure("id (official), unit, agency_key, source_url and source_type are required") }
             let proposal: ResearchLinkProposal
             do { proposal = try ResearchLinkProposal.make(profileID: profile, unit: unit, agencyKey: agencyKey, sourceURL: source,
-                                                          sourceType: type, confidence: args.confidence ?? 0.4) }
+                                                          sourceType: type, confidence: args.confidence ?? 0.4, excerpt: args.excerpt) }
             catch { throw BridgeFailure("Invalid link proposal: \(error)") }
             let workspace = RecordsWorkspace.shared
             guard workspace.ledger.profiles.contains(where: { $0.id == proposal.profileID }) else { throw BridgeFailure("Unknown official ID") }
             let report = workspace.ledger.ingest([proposal])
             return ["proposed": report.proposed, "merged": report.merged, "skipped_rejected": report.skippedRejected,
-                    "invalid": report.invalid, "confirmed": 0, "published": 0]
+                    "invalid": report.invalid, "confirmed": 0, "published": 0,
+                    "note": report.invalid > 0 ? "Rejected: unknown official, or the quoted excerpt does not contain the unit and the official's surname." : "Without a supporting excerpt confidence is capped at 30%."]
         case "foia.draft":
             guard let agency = args.agency, !agency.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw BridgeFailure("Agency is required") }
             let draft = FOIARequestGenerator().draft(target: .init(agencyName: agency, stateName: args.state), units: args.units ?? [])
@@ -307,5 +308,5 @@ private struct BridgeArguments: Codable {
     var name_column: String?; var agency_column: String?; var reference_column: String?; var status_column: String?
     var agency: String?; var state: String?; var units: [String]?
     var feed_id: String?; var group: String?; var filter: String?
-    var unit: String?; var agency_key: String?; var source_type: String?; var confidence: Double?
+    var unit: String?; var agency_key: String?; var source_type: String?; var confidence: Double?; var excerpt: String?
 }
