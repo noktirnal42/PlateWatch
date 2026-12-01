@@ -119,4 +119,22 @@ final class LinkReviewTests: XCTestCase {
         let decoded = try JSONDecoder().decode(RecordsLedger.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertNil(decoded.links[0].rejection)
     }
+
+    func testAgentProposalFactoryRequiresHttpsExternalSourceAndKnownOfficial() throws {
+        let id = UUID()
+        let ok = try ResearchLinkProposal.make(profileID: id.uuidString, unit: "D756", agencyKey: "example-pd",
+                                               sourceURL: "https://pd.example.gov/fleet", sourceType: "agencyRoster", confidence: 0.9)
+        XCTAssertEqual(ok.profileID, id)
+        XCTAssertEqual(ok.citation.sourceType, .agencyRoster)
+        XCTAssertLessThanOrEqual(ok.confidence, ResearchLinkProposal.confidenceCeiling)
+        func bad(_ f: () throws -> ResearchLinkProposal, line: UInt = #line) {
+            XCTAssertThrowsError(try f(), line: line)
+        }
+        bad { try ResearchLinkProposal.make(profileID: "nope", unit: "D1", agencyKey: "a", sourceURL: "https://x.gov/a", sourceType: "agencyRoster") }
+        bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "D1", agencyKey: "a", sourceURL: "http://x.gov/a", sourceType: "agencyRoster") }
+        bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "D1", agencyKey: "a", sourceURL: "file:///etc/passwd", sourceType: "agencyRoster") }
+        bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "D1", agencyKey: "a", sourceURL: "https://x.gov/a", sourceType: "communityVerified") }
+        bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "D1", agencyKey: "a", sourceURL: "https://x.gov/a", sourceType: "bogus") }
+        bad { try ResearchLinkProposal.make(profileID: id.uuidString, unit: "", agencyKey: "a", sourceURL: "https://x.gov/a", sourceType: "agencyRoster") }
+    }
 }

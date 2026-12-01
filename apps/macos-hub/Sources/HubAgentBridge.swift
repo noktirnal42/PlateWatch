@@ -220,6 +220,20 @@ final class HubAgentBridge {
                                reference: args.reference_column, status: args.status_column))
             guard workspace.lastError.isEmpty else { throw BridgeFailure(workspace.lastError) }
             return ["added_pending": count, "accepted": 0, "published": 0]
+        case "links.propose":
+            // Pending only: the proposal enters the human review queue (Records > People). It cannot confirm, reject, publish or
+            // create an official, and automated confidence is capped.
+            guard let profile = args.id, let unit = args.unit, let agencyKey = args.agency_key, let source = args.source_url,
+                  let type = args.source_type else { throw BridgeFailure("id (official), unit, agency_key, source_url and source_type are required") }
+            let proposal: ResearchLinkProposal
+            do { proposal = try ResearchLinkProposal.make(profileID: profile, unit: unit, agencyKey: agencyKey, sourceURL: source,
+                                                          sourceType: type, confidence: args.confidence ?? 0.4) }
+            catch { throw BridgeFailure("Invalid link proposal: \(error)") }
+            let workspace = RecordsWorkspace.shared
+            guard workspace.ledger.profiles.contains(where: { $0.id == proposal.profileID }) else { throw BridgeFailure("Unknown official ID") }
+            let report = workspace.ledger.ingest([proposal])
+            return ["proposed": report.proposed, "merged": report.merged, "skipped_rejected": report.skippedRejected,
+                    "invalid": report.invalid, "confirmed": 0, "published": 0]
         case "foia.draft":
             guard let agency = args.agency, !agency.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw BridgeFailure("Agency is required") }
             let draft = FOIARequestGenerator().draft(target: .init(agencyName: agency, stateName: args.state), units: args.units ?? [])
@@ -293,4 +307,5 @@ private struct BridgeArguments: Codable {
     var name_column: String?; var agency_column: String?; var reference_column: String?; var status_column: String?
     var agency: String?; var state: String?; var units: [String]?
     var feed_id: String?; var group: String?; var filter: String?
+    var unit: String?; var agency_key: String?; var source_type: String?; var confidence: Double?
 }

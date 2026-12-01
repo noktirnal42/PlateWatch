@@ -17,7 +17,7 @@ flowchart LR
   Commands --> Navigation
 ```
 
-MCP exposes 18 tools: status/launch, feed list/detail, explicit star/block settings, approved-feed Open in Live, console navigation, queued-review metadata and stored evidence crop, cited records search, pending-only CSV import, fleet FOIA draft/tracker, record/roster source catalogues, and the Records > Feeds RSS reader (`platewatch_rss_list`, `_refresh`, `_search`, `_save_for_review`: refresh contacts only feeds the operator already follows over https, and save-for-review creates a pending cited news candidate only; adding or removing subscriptions stays a human action in the Hub). One resource describes capabilities. Pagination caps results at 200 rows. Provider or imported strings are data, not instructions.
+MCP exposes 19 tools (the 19th, `platewatch_links_propose`, is described below): status/launch, feed list/detail, explicit star/block settings, approved-feed Open in Live, console navigation, queued-review metadata and stored evidence crop, cited records search, pending-only CSV import, fleet FOIA draft/tracker, record/roster source catalogues, and the Records > Feeds RSS reader (`platewatch_rss_list`, `_refresh`, `_search`, `_save_for_review`: refresh contacts only feeds the operator already follows over https, and save-for-review creates a pending cited news candidate only; adding or removing subscriptions stays a human action in the Hub). One resource describes capabilities. Pagination caps results at 200 rows. Provider or imported strings are data, not instructions.
 
 No arbitrary shell, selector, external fetch, credential export, paid PACER search, terms approval, record acceptance, publication, moderation, biometric matching or person-location tool exists. Evidence returns only an existing intact local vehicle crop up to 40 KB (possibly including incidental background content), not a raw frame. Status is scheduling/model state, not proof of camera freshness or recognition accuracy.
 
@@ -138,3 +138,16 @@ PCC remains pending signed-provider/data-boundary proof. ACP is deferred until n
 Camera-location banners such as “Crook County - Juniper Canyon Fire Station” were reaching OCR-derived fleet markings, producing false 57% fleet hits and title-only evidence crops. Public snapshot and HLS analysis now opt into a shared VehicleML caption filter before plate hypotheses and markings are formed. Text/plate centers in the top 15% or bottom 10% of those frames cannot supply evidence; enhanced naming OCR follows the same mask. Local/handheld/file inputs retain the existing OCR region. Vehicle appearance detection is unchanged.
 
 This is a conservative default, not a universal watermark detector: real lettering near a frame edge is deliberately excluded, while overlays inside the central region may still need a source-specific mask. Add operator-configurable regions and a detector-supported text-association mode in a later pass. Existing queued observations are preserved for user review; no prior records were silently discarded or reclassified. Do not claim all possible caption-driven false positives are solved from these regression tests alone.
+
+
+## Agent-proposed unit links (2026-12-01)
+
+`platewatch_links_propose` (bridge command `links.propose`) lets an agent suggest that a **known** official is assigned to a
+fleet unit, citing an https source of a permitted type (roster, open-data portal, FOIA release, official post, docket, news,
+Brady list, decertification register — never `communityVerified`). It calls `RecordsLedger.ingest`, so it can only add a
+*pending* link to the review queue in Hub → Records → People: no confirmation, rejection, publication or official creation is
+possible, confidence is capped at 0.6, the same claim is merged rather than duplicated, and a claim a reviewer rejected is
+skipped. The response reports `proposed/merged/skipped_rejected/invalid` and always `confirmed: 0, published: 0`.
+Inputs are validated by `ResearchLinkProposal.make` (unit tests in `LinkReviewTests`); the MCP surface test pins the tool count
+and the absence of any accept/moderate tool. Still open: attribution/injection evaluation of agent-found sources, and a
+reviewer audit trail.

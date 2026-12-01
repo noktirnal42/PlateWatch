@@ -181,6 +181,17 @@ def platewatch_records_import_csv(path: str, publisher: str, source_url: str, ti
                 reference_column=reference_column, status_column=status_column)
 
 
+@server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+def platewatch_links_propose(official_id: str, unit: str, agency_key: str, source_url: str,
+                             source_type: Literal['agencyRoster','openDataPortal','foiaRelease','officialPost','courtDocket',
+                                                  'newsReport','bradyList','decertificationRegister'] = 'agencyRoster',
+                             confidence: float = 0.4) -> dict:
+    """Propose that a known official is assigned to a fleet unit, citing an https source. Adds a pending item to the human review
+    queue only: it cannot confirm, reject or publish, and confidence is capped at 0.6. Existing claims are merged, rejected ones skipped."""
+    return call('links.propose', id=official_id, unit=unit, agency_key=agency_key, source_url=source_url,
+                source_type=source_type, confidence=confidence)
+
+
 @server.tool(annotations=READ)
 def platewatch_foia_draft(agency: str, state: str | None = None, units: list[str] | None = None) -> dict:
     """Draft a fleet/public-policy FOIA request using the existing validated template. Does not send, submit or fill in requester identity."""

@@ -21,6 +21,27 @@ public struct ResearchLinkProposal: Sendable, Hashable {
     }
 }
 
+public extension ResearchLinkProposal {
+    enum MakeError: Error, Equatable { case badProfileID, badSourceURL, badSourceType, missingUnitOrAgency }
+
+    /// Source types an automated finding may cite. `communityVerified` is excluded: "someone said so" is not a source.
+    static let allowedSourceTypes: Set<SourceCitation.SourceType> =
+        [.agencyRoster, .openDataPortal, .foiaRelease, .officialPost, .courtDocket, .newsReport, .bradyList, .decertificationRegister]
+
+    /// Builds a proposal from untrusted strings (an agent or tool call). The source must be an https URL and a permitted
+    /// type, and confidence is clamped to `confidenceCeiling`.
+    static func make(profileID: String, unit: String, agencyKey: String, sourceURL: String, sourceType: String,
+                     confidence: Double = 0.4, retrievedAt: Date = Date()) throws -> ResearchLinkProposal {
+        guard let id = UUID(uuidString: profileID) else { throw MakeError.badProfileID }
+        guard let url = URL(string: sourceURL), url.scheme == "https", url.host?.isEmpty == false else { throw MakeError.badSourceURL }
+        guard let type = SourceCitation.SourceType(rawValue: sourceType), allowedSourceTypes.contains(type) else { throw MakeError.badSourceType }
+        guard !UnitRecordsIndex.normalise(unit).isEmpty, !UnitRecordsIndex.normalise(agencyKey).isEmpty else { throw MakeError.missingUnitOrAgency }
+        return ResearchLinkProposal(profileID: id, unitNumber: unit, agencyKey: agencyKey,
+                                    citation: SourceCitation(sourceType: type, url: url, retrievedAt: retrievedAt),
+                                    confidence: min(max(confidence, 0), confidenceCeiling))
+    }
+}
+
 public struct LinkIntakeReport: Sendable, Equatable {
     /// New pending links created.
     public var proposed = 0
