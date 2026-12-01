@@ -89,9 +89,11 @@ below. Implementation:
     sighting→person link requiring confirmed identification.
   - **Sightings stay fleet-only** (Rule 1) and **private individuals are never
     tracked, enrolled or matched**; ~1 km buckets; no exact-location capture added.
-  - **No home addresses, no family, no off-duty private life, no work–home
-    derivation added; nothing syncs or publishes; no *published* per-person live
-    maps or presence alerts; no telemetry.**
+  - **No home-address field, no family data, no off-duty records collected or
+    stored, no work–home field added; nothing syncs or publishes; no *published*
+    per-person live maps or presence alerts; no telemetry.** A per-person history
+    can still reveal when/where a unit (and its assigned recorded person) was
+    seen; the residual risk is accepted by owner direction.
   - **Rule 4 do-no-harm** (`UnitSafetyHold`: DV response, victim services, child
     protection, undercover-adjacent, `SafetyHold`) excludes units from watching,
     history, joins and alerts.

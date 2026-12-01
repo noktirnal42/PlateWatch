@@ -219,7 +219,9 @@ The owner authorised searching **social media** and **vehicle tracking** for off
     sighting→person links require a confirmed identification. **The location firewall in `UnitRecordsIndex` is removed.**
   - **Unchanged protections.** Sightings remain **fleet-only** (Rule 1: private vehicles are never tracked; private individuals are
     never enrolled or matched; nothing is inferred from private capture); location is a ~1 km bucket, never an exact address;
-    **no home addresses, no family, no off-duty or residential private life, no work–home derivation added**; Rule 4
+    **no home-address field, no family data, no off-duty records are collected or stored, and no work–home field is added**;
+    nothing new is inferred about residential or off-duty life — but a per-person history can still reveal when/where a unit
+    (and thus its assigned recorded person) was seen, including overnight; Rule 4
     do-no-harm units (domestic-violence response, victim services, child protection, undercover-adjacent, `SafetyHold`) are
     **excluded from watching, person joins and alerts**; everything is on-device; **nothing auto-publishes or syncs**; no
     telemetry; **no *published* per-person live maps or presence alerts**. The residual stalking/targeting risk of per-person
