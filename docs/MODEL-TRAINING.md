@@ -185,6 +185,18 @@ wire in** until it has rear-view police data. It is not needed for the two refer
 
 ### Plate-state classifier — see the dataset notes in §4c; results appended below when trained.
 
+Before comparing runs, audit the dataset against all 50 states:
+
+```sh
+python3 -I scripts/audit_plate_state_coverage.py training/plate-state-dataset
+```
+
+The report distinguishes `tested`, `train-only`, `insufficient-data`, and
+`missing`. A state is not considered covered merely because it has a training
+folder; every release candidate needs held-out examples for the state and a
+separate real-photo acceptance set. This replaces the older shorthand that
+listed eight missing states without accounting for later agency-only additions.
+
 **2026-10-18:** not started — no crawl has been run and the licence gate in PLATE-DESIGN-DATASET.md is still open. Blockers and the acceptance test (Minneapolis crop, MN/NC/KS confusion) are written up under "Known gap" in IDENTITY.md.
 
 **2026-10-19 — first baseline (headless Create ML; NOT usable, not registered, no weights committed).**
