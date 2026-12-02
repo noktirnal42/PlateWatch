@@ -126,7 +126,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 <div class="wrap">
   <div class="hero">
     <div>
-      <span class="pill"><i></i>Pre-alpha · building in the open</span>
+      <span class="pill"><i></i>Pre-alpha · verified locally · 02 Dec 2026</span>
       <h1>Watch the <em>public fleet</em>. Watch the record.</h1>
       <p class="lede">On-device recognition for taxpayer-funded vehicles. Live traffic video with tracked boxes, reviewable local evidence, FOIA drafting and cited public records. Private citizens are out of scope by design.</p>
       <div class="cta">
@@ -137,7 +137,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
     </div>
     <figure class="shot">
       <img src="screenshots/macos-hub-live.jpg" width="907" height="444" alt="PlateWatch Hub Live view of a Nevada DOT traffic camera: moving HLS video with solid boxes on classified vehicles and dashed boxes on vehicles still being classified">
-      <figcaption>macOS Hub, Live view of a public NDOT camera. Solid boxes are classified; dashed boxes are still unconfirmed. Plate text is never shown.</figcaption>
+      <figcaption>macOS Hub, Live view of a public NDOT camera. Solid boxes are classified; dashed boxes are still unconfirmed. Plate text is never shown. Provider support varies by source.</figcaption>
     </figure>
   </div>
   <div class="facts">
@@ -168,7 +168,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
   <h2>One console for public camera feeds.</h2>
   <p class="sub">Browse and map public feeds, pin favorites, block bad views, and open any camera in Live. Records &amp; FOIA drafts and tracks fleet requests. A local, authenticated MCP interface lets coding agents inspect feeds and records under review rules.</p>
   <div class="split">
-    <figure class="shot"><img src="screenshots/macos-hub-dashboard.png" alt="PlateWatch Hub dashboard with session counters and source status" loading="lazy"><figcaption>Hub dashboard (Oct 14 build). Counters describe that session, not accuracy.</figcaption></figure>
+    <figure class="shot"><img src="screenshots/macos-hub-dashboard.png" alt="PlateWatch Hub dashboard with session counters and source status" loading="lazy"><figcaption>Hub dashboard. Counters describe that session, not accuracy.</figcaption></figure>
     <figure class="shot"><img src="assets/hub-pipeline.svg" alt="Illustrated Hub workflow: catalogue, terms and robots checks, on-device analysis, fleet gate, review outbox" loading="lazy"><figcaption>Illustrated workflow. Feeds are terms- and robots-checked before they are watched.</figcaption></figure>
   </div>
 </div></section>
@@ -217,7 +217,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
       <tr><td>Vehicle detector</td><td><span class="tag ok">released</span></td><td>COCO YOLOv8n. Fine-tuning on fleet imagery is next.</td></tr>
       <tr><td>Vehicle type</td><td><span class="tag wip">fixing</span></td><td>Released, but its registry input description was wrong and iOS cannot load it yet.</td></tr>
       <tr><td>Fleet crop classifier</td><td><span class="tag wip">not safe yet</span></td><td>77% on held-out crops; one confident miss on a stealth livery. Needs more data before it can count as evidence.</td></tr>
-      <tr><td>Plate-state classifier</td><td><span class="tag wip">experimental</span></td><td>72.7% on 154 test images against a 95% precision bar. Not registered.</td></tr>
+      <tr><td>Plate-state classifier</td><td><span class="tag wip">experimental</span></td><td>55.5% on 209 test images in the December 2 baseline. 48 of 51 jurisdictions have usable split data; three need more images. Not registered.</td></tr>
       <tr><td>Plate OCR</td><td><span class="tag no">Vision baseline</span></td><td>A specialized model is adopted only if it beats Apple Vision.</td></tr>
       <tr><td>Make / model / colour</td><td><span class="tag no">unevaluated</span></td><td>Released ViT classifier has not been measured on our corpus.</td></tr>
     </tbody>

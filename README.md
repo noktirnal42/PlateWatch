@@ -17,11 +17,10 @@ and on-device machine learning.
 
 ## Project status — pre-alpha
 
-**Updated October 23, 2026.** The active development branch is
-[`feat/hub-moderation`](https://github.com/noktirnal42/PlateWatch/tree/feat/hub-moderation).
-It contains work beyond the default branch. The [project audit](docs/PROJECT-AUDIT-2026-10-23.md)
-compares the implementation with the specs, identifies stale documentation and
-sets acceptance checks for the remaining work.
+**Updated December 2, 2026.** The current development work is tracked through
+the open Hub repair PR chain. The [workstream dashboard](docs/PROJECTS.md)
+records what has been verified locally, what remains experimental, and which
+acceptance gates still require hardware, credentials, or deployment.
 [Project website and screenshot gallery](https://noktirnal42.github.io/PlateWatch/).
 
 <p>
@@ -49,8 +48,8 @@ on Apple Vision alone. The evaluation document records later configurations sepa
 | iOS app | Photo capture/import, review, receipts, watchlists, event-clip export and runtime backend settings; handheld motion/low-light/thermal acceptance remains. |
 | Reference server | Ingest, moderation/audit, tombstones, exports, aggregates, agency reports and CloudKit publisher implemented; public hosting and credentialed publication remain. |
 | CloudKit | Production schema deployment and signed account diagnostics recorded; schema presence does not prove two-account isolation or public delivery. |
-| Models | [models-v0.1.0](https://github.com/noktirnal42/PlateWatch/releases/tag/models-v0.1.0) released, including the project-trained plate detector and optional vehicle models. Plate-state classifier remains experimental and unregistered. |
-| macOS Hub | Moving HLS playback with fast tracked overlays, slower fleet analysis and optional bounded body-type estimates; policy-mediated feeds, camera map, favorites/watch/block, intact local evidence, delivery history, moderation, records, FOIA and RSS/Atom intake. Raw RTSP and type-model installation and quality evaluation remain open. [Type-model runtime notes](docs/HUB-LIVE-TYPES-2026-10-23.md). |
+| Models | [models-v0.1.0](https://github.com/noktirnal42/PlateWatch/releases/tag/models-v0.1.0) released, including the project-trained plate detector and optional vehicle models. The 51-jurisdiction plate-state baseline is experimental: 48 jurisdictions have usable split data, three need more images, and the classifier is not registered. |
+| macOS Hub | Moving HLS playback with fast tracked overlays, slower fleet analysis and optional bounded body-type estimates; policy-mediated feeds, camera map, favorites/watch/block, intact local evidence, delivery history, moderation, records, FOIA and RSS/Atom intake. Local Hub build, startup, visual workflows and 81 scheme tests passed on December 2, 2026. Raw RTSP runtime and state-model quality remain open. [Type-model runtime notes](docs/HUB-LIVE-TYPES-2026-10-23.md). |
 | Agents | Authenticated local MCP, bounded Apple/MLX assistants and explicitly selected NVIDIA public research; PCC and broader task-quality evaluation remain open. |
 | watchOS / CarPlay | Signed watch install/launch recorded; push delivery remains a physical-device gate. CarPlay requires entitlement and device verification. |
 | Beyond Apple | Read-only Android client, reference Python edge agent, web explorer and REST deployment packaging implemented; hosted/device acceptance remains. Windows, Linux desktop, Android capture, Wear OS and Android Auto are not started: see [docs/PLATFORMS.md](docs/PLATFORMS.md). Contributors with that hardware are very welcome. |
