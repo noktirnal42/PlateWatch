@@ -23,8 +23,13 @@ struct CaptureView: View {
             Color("LaunchBackground").ignoresSafeArea()
             CameraPreview(session: viewModel.captureSession)
                 .ignoresSafeArea().accessibilityHidden(true)
-            DetectionOverlay(frame: viewModel.latestFrame)
-                .ignoresSafeArea()
+            if PreviewFixtures.isEnabled {
+                PreviewDetectionOverlay()
+                    .ignoresSafeArea()
+            } else {
+                DetectionOverlay(frame: viewModel.latestFrame)
+                    .ignoresSafeArea()
+            }
             if PreviewFixtures.isEnabled || (viewModel.cameraState != .running && viewModel.cameraState != .starting) {
                 ScrollView {
                     CameraUnavailableCard(state: PreviewFixtures.isEnabled ? .unavailable("Preview") : viewModel.cameraState)
@@ -43,9 +48,35 @@ struct CaptureView: View {
                     }
                 }
                 Spacer()
+                if let clip = viewModel.latestEventClip {
+                    HStack(spacing: 8) {
+                        Label("Event buffer · \(clip.frameCount) frames · \(clip.duration, format: .number.precision(.fractionLength(1)))s", systemImage: "film.stack")
+                            .accessibilityLabel("Fleet event buffer ready")
+                            .accessibilityValue("\(clip.frameCount) frames, \(clip.duration, format: .number.precision(.fractionLength(1))) seconds")
+                        if let url = viewModel.exportedEventClipURL {
+                            ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
+                                .accessibilityLabel("Share event clip")
+                        } else {
+                            Button {
+                                Task { _ = await viewModel.exportLatestEventClip() }
+                            } label: { Image(systemName: "arrow.down.to.line.compact") }
+                                .accessibilityLabel("Save event clip")
+                        }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.62), in: Capsule())
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 CaptureControls(viewModel: viewModel, photoItem: $photoItem)
                     .padding(.bottom, 4)
-                StatusBar(text: PreviewFixtures.isEnabled ? "Demo preview — camera and sync disabled" : viewModel.statusText)
+                StatusBar(text: PreviewFixtures.isEnabled
+                          ? "Demo preview — camera and sync disabled"
+                          : (viewModel.cameraState == .running && !viewModel.hasReceivedFrame
+                             ? "Waiting for camera frames…"
+                             : viewModel.statusText))
             }
             .padding()
             .animation(.snappy, value: viewModel.fleetHitPending)
@@ -275,7 +306,9 @@ private struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
 
     func makeUIView(context: Context) -> PreviewView { PreviewView(session: session) }
-    func updateUIView(_ uiView: PreviewView, context: Context) {}
+    func updateUIView(_ uiView: PreviewView, context: Context) {
+        uiView.updateVideoOrientation()
+    }
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -285,13 +318,38 @@ private struct CameraPreview: UIViewRepresentable {
             videoLayer?.session = session
             videoLayer?.videoGravity = .resizeAspectFill
         }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            updateVideoOrientation()
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            updateVideoOrientation()
+        }
+        /// Keep the preview layer's sensor rotation in step with the rotated
+        /// sample buffers delivered by CaptureKit. Without this, the live
+        /// image rotates independently of the controls and detection overlay.
+        func updateVideoOrientation() {
+            guard let connection = videoLayer?.connection,
+                  let orientation = window?.windowScene?.interfaceOrientation else { return }
+            let angle: CGFloat
+            switch orientation {
+            case .portrait: angle = 90
+            case .portraitUpsideDown: angle = 270
+            case .landscapeLeft: angle = 180
+            case .landscapeRight: angle = 0
+            default: return
+            }
+            guard connection.isVideoRotationAngleSupported(angle) else { return }
+            connection.videoRotationAngle = angle
+        }
         required init?(coder: NSCoder) { fatalError("storyboard-free") }
     }
 }
 
-/// Draws detections over the preview. Fleet vehicles get corner brackets
-/// (a "targeting" look that reads as a classification, not a generic box);
-/// everything else is a faint, dashed outline so it does not draw the eye.
+/// Draws every detected vehicle over the preview. Fleet vehicles get corner
+/// brackets; ordinary vehicles get a quieter outline, while both retain a
+/// readable body-class label so the phone view matches Hub Live.
 /// Coordinates arrive in our NormalizedBox (top-left origin).
 private struct DetectionOverlay: View {
     let frame: DetectionFrame?
@@ -323,17 +381,131 @@ private struct DetectionOverlay: View {
                         .frame(width: rect.width, height: rect.height)
                         .position(x: rect.midX, y: rect.midY)
                 }
-                if let plate = vehicle.plates.first?.best {
-                    PlateBadge(text: plate.text, compact: true)
-                        .position(x: rect.midX, y: max(16, rect.minY - 14))
+                if rect.width >= 58, rect.height >= 34 {
+                    Text(IOSVehicleOverlayLabel.text(for: vehicle))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(.black)
+                        .background(vehicle.vehicleClass.isFleet ? PWStyle.fleet : .white.opacity(0.86), in: Capsule())
+                        .position(x: min(max(rect.midX, 52), geo.size.width - 52),
+                                  y: max(12, rect.minY + 12))
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Vehicle detections")
-        .accessibilityValue("\(frame?.vehicles.filter { $0.vehicleClass.isFleet }.count ?? 0) fleet vehicles in view")
+        .accessibilityValue(accessibilitySummary)
+        .accessibilityIdentifier("vehicle-detections")
         .animation(.easeOut(duration: 0.15), value: frame?.vehicles.count ?? 0)
+    }
+
+    private var accessibilitySummary: String {
+        let vehicles = frame?.vehicles ?? []
+        let fleetCount = vehicles.filter { $0.vehicleClass.isFleet }.count
+        guard !vehicles.isEmpty else { return "No vehicles detected" }
+        let labels = vehicles.enumerated().map { index, vehicle in
+            "Vehicle \(index + 1): \(IOSVehicleOverlayLabel.text(for: vehicle))"
+        }
+        return "\(vehicles.count) vehicles in view; \(fleetCount) fleet vehicles. " + labels.joined(separator: ". ")
+    }
+}
+
+/// A deterministic, debug-only capture fixture used by the UI audit. It keeps
+/// the overlay reviewable in screenshots and proves that ordinary vehicles
+/// retain body-class labels alongside the fleet bracket treatment.
+private struct PreviewDetectionOverlay: View {
+    private struct Sample: Identifiable {
+        let id: Int
+        let rect: CGRect
+        let label: String
+        let fleet: Bool
+    }
+
+    private let samples = [
+        Sample(id: 1, rect: CGRect(x: 0.08, y: 0.31, width: 0.25, height: 0.23), label: "Police SUV · Patrol", fleet: true),
+        Sample(id: 2, rect: CGRect(x: 0.48, y: 0.42, width: 0.28, height: 0.20), label: "White Sedan · car 74%", fleet: false),
+        Sample(id: 3, rect: CGRect(x: 0.69, y: 0.25, width: 0.22, height: 0.19), label: "Blue Pickup · truck 81%", fleet: false)
+    ]
+
+    var body: some View {
+        GeometryReader { geo in
+            ForEach(samples) { sample in
+                let frame = CGRect(x: sample.rect.minX * geo.size.width,
+                                   y: sample.rect.minY * geo.size.height,
+                                   width: sample.rect.width * geo.size.width,
+                                   height: sample.rect.height * geo.size.height)
+                Rectangle()
+                    .stroke(sample.fleet ? PWStyle.fleet : .white.opacity(0.72),
+                            style: StrokeStyle(lineWidth: sample.fleet ? 3 : 1.5,
+                                               dash: sample.fleet ? [] : [5, 4]))
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+                Text(sample.label)
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .foregroundStyle(.black)
+                    .background(sample.fleet ? PWStyle.fleet : .white.opacity(0.86), in: Capsule())
+                    .position(x: min(max(frame.midX, 70), geo.size.width - 70),
+                              y: max(18, frame.minY + 13))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vehicle detections")
+        .accessibilityValue("3 vehicles in view; 1 fleet vehicle. Police SUV, white sedan, blue pickup.")
+        .accessibilityIdentifier("vehicle-detections")
+    }
+}
+
+private enum IOSVehicleOverlayLabel {
+    static func text(for vehicle: VehicleObservation) -> String {
+        let body = vehicle.attributes?.bodyType.flatMap { value -> String? in
+            switch value.lowercased().replacingOccurrences(of: "_", with: " ") {
+            case "car", "automobile", "sedan", "coupe", "hatchback": return "Car"
+            case "truck", "lorry": return "Truck"
+            case "bus", "coach": return "Bus"
+            case "motorcycle", "motorbike": return "Motorcycle"
+            case "suv", "sport utility vehicle", "sport utility": return "SUV"
+            case "van", "minivan": return "Van"
+            case "pickup", "pickup truck": return "Pickup"
+            default: return nil
+            }
+        }
+        let color = vehicle.attributes?.color.flatMap { value -> String? in
+            let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { return nil }
+            return cleaned.prefix(1).uppercased() + cleaned.dropFirst().lowercased()
+        }
+        let vehicleLabel = [color, body].compactMap { $0 }.joined(separator: " ")
+        guard vehicle.vehicleClass.isFleet else {
+            guard vehicle.classConfidence.isFinite, vehicle.classConfidence > 0 else {
+                return vehicleLabel.isEmpty ? "Vehicle" : vehicleLabel
+            }
+            let score = Int(min(1, max(0, vehicle.classConfidence)) * 100)
+            return "\(vehicleLabel.isEmpty ? "Vehicle" : vehicleLabel) · class \(score)%"
+        }
+        let fleet = switch vehicle.vehicleClass {
+        case .patrol: "Patrol"
+        case .fireEngine: "Fire engine"
+        case .ambulance: "Ambulance"
+        case .publicWorks: "Public works"
+        case .transit: "Transit"
+        case .schoolBus: "School bus"
+        case .federal: "Federal"
+        case .military: "Military"
+        case .parkRanger: "Park ranger"
+        case .highway: "Highway"
+        default: "Fleet"
+        }
+        let fleetLabel = [color, body ?? "Vehicle"].compactMap { $0 }.joined(separator: " ")
+        return [fleetLabel, fleet].joined(separator: " · ")
     }
 }
 

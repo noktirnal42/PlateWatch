@@ -39,8 +39,8 @@ asset alone does not prove the corresponding workflow is complete.
    precision at 60% coverage on held-out real photos, with abstention,
    calibration, per-state results and the Minneapolis/Waltham regressions.
    More specimen images alone do not satisfy it. See
-   [the specification](https://github.com/noktirnal42/PlateWatch/blob/feat/hub-moderation/docs/PLATE-STATE-CLASSIFIER-SPEC.md) and
-   [training log](https://github.com/noktirnal42/PlateWatch/blob/feat/hub-moderation/docs/MODEL-TRAINING.md).
+   [the specification](PLATE-STATE-CLASSIFIER-SPEC.md) and
+   [training log](MODEL-TRAINING.md).
 2. **Fleet/civilian:** train on vehicle crops, not whole scenes. Include
    civilian look-alikes and preserve the existing fleet thresholds. Earlier
    scene classifiers plateaued; see the crop recipe in MODEL-TRAINING.

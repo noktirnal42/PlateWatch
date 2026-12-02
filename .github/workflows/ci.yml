@@ -6,11 +6,21 @@ on:
   pull_request:
 
 jobs:
+  agent-mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r integrations/mcp/requirements.txt
+      - run: python -m unittest discover -s integrations/mcp/tests -v
+
   packages:
     strategy:
       fail-fast: false
       matrix:
-        package: [PlateKit, CaptureKit, VehicleML, PlateSync, FleetImporters, AccountabilityKit, FeedIngest]
+        package: [PlateKit, CaptureKit, VehicleML, PlateSync, FleetImporters, AccountabilityKit, FeedIngest, HubAgents]
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4

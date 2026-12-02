@@ -2,12 +2,21 @@ import PlateKit
 import PlateSync
 import SwiftData
 import SwiftUI
+import UIKit
 
-/// The outbox, not a historical archive: a successful receipt removes the row.
+/// The outbox is paired with a privacy-safe receipt history. Payloads leave
+/// the device after acknowledgement; only delivery metadata and an optional
+/// bounded review crop remain locally.
 struct SightingsListView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.syncBackend) private var backend
     @Query(sort: \PendingSubmission.createdAt, order: .reverse) private var outbox: [PendingSubmission]
+    @Query(sort: \ReceivedSubmissionReceipt.receivedAt, order: .reverse) private var receipts: [ReceivedSubmissionReceipt]
     @State private var errorText: String?
+    @State private var publicSightings: [PublicSightingDTO] = []
+    @State private var publicError: String?
+    @State private var backendStatus = "Not checked"
+    @State private var loadingPublic = false
 
     var body: some View {
         NavigationStack {
@@ -35,9 +44,51 @@ struct SightingsListView: View {
                         Text("Swipe to discard a local queued copy. If a transfer has already started, discarding cannot retract it from the backend.")
                     }
                 }
+                Section {
+                    if loadingPublic {
+                        HStack { ProgressView(); Text("Loading published sightings…") }
+                    } else if let publicError {
+                        Label(publicError, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.secondary)
+                    } else if publicSightings.isEmpty {
+                        Label("No published sightings yet", systemImage: "dot.radiowaves.left.and.right")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(publicSightings, id: \.id) { sighting in
+                            PublicSightingRow(sighting: sighting)
+                        }
+                    }
+                } header: {
+                    Text("Public feed · \(publicSightings.count)")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Only moderator-published fleet sightings appear here. Plates and exact locations are withheld from this mobile list.")
+                        Label(backendStatus, systemImage: backendStatus.localizedCaseInsensitiveContains("Connected") ? "checkmark.circle" : "network.slash")
+                            .foregroundStyle(backendStatus.localizedCaseInsensitiveContains("Connected") ? .green : .secondary)
+                    }
+                }
+                Section {
+                    if receipts.isEmpty {
+                        Label("No received submissions yet", systemImage: "tray")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(receipts) { receipt in
+                            NavigationLink { ReceiptDetailView(receipt: receipt) } label: {
+                                ReceiptRow(receipt: receipt)
+                            }
+                            .accessibilityIdentifier("receipt-" + receipt.sightingID.uuidString)
+                        }
+                    }
+                } header: {
+                    Text("Received · \(receipts.count)")
+                } footer: {
+                    Text("Receipts confirm backend acceptance. This state refreshes to Fleet confirmed when the public feed returns the same ID; a missing row is not treated as withdrawal. Open a receipt to withdraw a submission. Only a bounded local review crop may remain in this history.")
+                }
             }
             .safeAreaInset(edge: .top) { PreviewBanner() }
             .navigationTitle("Sightings")
+            .refreshable { await loadPublicSightings() }
+            .task { await loadPublicSightings() }
             .alert("Could not save", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(errorText ?? "") }
@@ -47,6 +98,194 @@ struct SightingsListView: View {
     private func discard(_ offsets: IndexSet) {
         for index in offsets { modelContext.delete(outbox[index]) }
         do { try modelContext.save() } catch { modelContext.rollback(); errorText = error.localizedDescription }
+    }
+
+    private func loadPublicSightings() async {
+        guard !loadingPublic else { return }
+        loadingPublic = true
+        publicError = nil
+        defer { loadingPublic = false }
+        do {
+            let delta = try await backend.pullSightings(since: nil)
+            publicSightings = Array(delta.sightings.prefix(100))
+            let publishedIDs = ReceiptPublicationMatcher.publishedIDs(from: delta.sightings)
+            var receiptsChanged = false
+            for receipt in receipts where publishedIDs.contains(receipt.sightingID)
+                && receipt.moderationState != .fleetConfirmed {
+                receipt.moderationStateRaw = Sighting.ModerationState.fleetConfirmed.rawValue
+                receiptsChanged = true
+            }
+            if receiptsChanged { try? modelContext.save() }
+            backendStatus = "Connected · public feed readable"
+        } catch {
+            publicSightings = []
+            publicError = "Public sightings could not be loaded. Check the connection in About."
+            backendStatus = await BackendDiagnostics.status(for: backend)
+        }
+    }
+}
+
+private struct PublicSightingRow: View {
+    let sighting: PublicSightingDTO
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "car.fill")
+                .foregroundStyle(PWStyle.fleetText)
+                .frame(width: 36, height: 36)
+                .background(PWStyle.fleet.opacity(0.15), in: .rect(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(sighting.agencyName ?? "Fleet vehicle").font(.headline)
+                Text(sighting.capturedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Area \(sighting.geohash6) · fleet \(Int(sighting.fleetConfidence * 100))%")
+                    .font(.caption2.monospaced()).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Published fleet sighting")
+    }
+}
+
+private struct ReceiptRow: View {
+    let receipt: ReceivedSubmissionReceipt
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: receipt.moderationState == .fleetConfirmed ? "checkmark.seal.fill" : "arrow.down.doc.fill")
+                .font(.title3)
+                .foregroundStyle(receipt.moderationState == .fleetConfirmed ? PWStyle.fleetText : .secondary)
+                .frame(width: 40, height: 40)
+                .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(receipt.moderationState.displayName).font(.headline)
+                Text(receipt.receivedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if receipt.operatorConfirmed {
+                Image(systemName: "person.badge.checkmark")
+                    .foregroundStyle(PWStyle.fleetText)
+                    .accessibilityLabel("Operator confirmed")
+            }
+            if receipt.isWithdrawn {
+                Image(systemName: "arrow.uturn.backward.circle")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Withdrawn")
+            }
+        }
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ReceiptDetailView: View {
+    let receipt: ReceivedSubmissionReceipt
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.syncBackend) private var backend
+    @State private var confirmingWithdraw = false
+    @State private var withdrawing = false
+    @State private var withdrawError: String?
+
+    private var canWithdraw: Bool {
+        !receipt.isWithdrawn && !PreviewFixtures.isEnabled
+    }
+
+    private func withdraw() async {
+        withdrawing = true
+        defer { withdrawing = false }
+        do {
+            let outcome = try await backend.withdraw(handle: receipt.withdrawalHandle, sightingID: receipt.sightingID,
+                                                     moderationState: receipt.moderationState)
+            receipt.markWithdrawn(outcome)
+            try? modelContext.save()
+            withdrawError = nil
+        } catch SyncError.unsupported {
+            withdrawError = "This submission was delivered before withdrawal was supported, so this device cannot withdraw it. Contact the moderators if it must be removed."
+        } catch SyncError.offline {
+            withdrawError = "You appear to be offline. Try again when you are connected."
+        } catch SyncError.notAuthenticated {
+            withdrawError = "Sign in to iCloud (or check the server) and try again."
+        } catch {
+            withdrawError = "Could not withdraw: \(error.localizedDescription)"
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                PWSectionIntro(eyebrow: "BACKEND RECEIPT", title: receipt.moderationState.displayName,
+                message: "The backend accepted this submission. The local ledger keeps only the bounded review crop when one was available; raw frames and the original payload are not retained.",
+                               systemImage: "checkmark.seal.fill")
+                .listRowBackground(Color.clear)
+            }
+            Section("Delivery") {
+                LabeledContent("Received") { Text(receipt.receivedAt, format: .dateTime.month().day().year().hour().minute()) }
+                LabeledContent("Sighting ID") { Text(receipt.sightingID.uuidString.prefix(8) + "…").font(.caption.monospaced()) }
+                if let prefix = receipt.idempotencyPrefix {
+                    LabeledContent("Receipt key") { Text(prefix + "…").font(.caption.monospaced()) }
+                }
+                LabeledContent("Operator confirmation", value: receipt.operatorConfirmed ? "Confirmed" : "Not recorded")
+            }
+            if let data = receipt.cropJPEGData, let image = UIImage(data: data) {
+                Section {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .accessibilityLabel("Saved bounded review crop")
+                } header: {
+                    Text("Review crop")
+                } footer: {
+                    Text("This is the local, bounded crop captured for review. It is not a raw camera frame and was not uploaded by PlateSync.")
+                }
+            }
+            Section {
+                if let outcome = receipt.withdrawalOutcome, let at = receipt.withdrawnAt {
+                    Label(outcome.message, systemImage: "arrow.uturn.backward.circle.fill")
+                        .font(.subheadline)
+                    LabeledContent("Withdrawn") { Text(at, format: .dateTime.month().day().hour().minute()) }
+                } else {
+                    Button(role: .destructive) { confirmingWithdraw = true } label: {
+                        if withdrawing { ProgressView() }
+                        else { Label("Withdraw this submission", systemImage: "arrow.uturn.backward.circle") }
+                    }
+                    .disabled(!canWithdraw || withdrawing)
+                    .accessibilityIdentifier("withdraw-submission")
+                }
+                if let withdrawError { Label(withdrawError, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange) }
+            } header: { Text("Withdrawal") } footer: {
+                Text("Withdrawing asks the backend to remove what this device sent. It cannot delete a record a moderator already published; you will be told if one may remain.")
+            }
+            Section {
+                Label("Publication still requires moderation and policy checks.", systemImage: "info.circle")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .confirmationDialog("Withdraw this submission?", isPresented: $confirmingWithdraw, titleVisibility: .visible) {
+            Button("Withdraw", role: .destructive) { Task { await withdraw() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The backend will be asked to remove it. This cannot be undone.")
+        }
+        .safeAreaInset(edge: .top) { PreviewBanner() }
+        .navigationTitle("Receipt")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private extension Sighting.ModerationState {
+    var displayName: String {
+        switch self {
+        case .pending: "Pending review"
+        case .fleetConfirmed: "Fleet confirmed"
+        case .redacted: "Redacted by policy"
+        case .rejected: "Rejected"
+        }
     }
 }
 
@@ -188,7 +427,9 @@ struct WatchlistView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     Toggle("This is a publicly funded fleet vehicle", isOn: $fleetAttested)
-                        .font(.subheadline).accessibilityIdentifier("fleet-attestation")
+                        .font(.subheadline)
+                        .accessibilityHint("Turn this on only when the vehicle is publicly funded")
+                        .accessibilityIdentifier("fleet-attestation")
                     Button(action: add) {
                         Label("Add to watchlist", systemImage: "plus.circle.fill").frame(maxWidth: .infinity)
                     }
@@ -197,6 +438,12 @@ struct WatchlistView: View {
                 } header: { Text("Add a fleet plate") } footer: {
                     Text("Entries stay on this device and are never published. Private-citizen vehicles are outside PlateWatch’s scope. Notification permission is requested when you add a plate.")
                 }
+                Section {
+                    NavigationLink { AlertHistoryView() } label: {
+                        Label("Alert history", systemImage: "bell.badge")
+                    }
+                    .accessibilityIdentifier("alert-history-link")
+                } footer: { Text("Alerts stay on this device, newest first (up to \(AlertHistory.capacity)).") }
                 Section("Watching · \(items.count)") {
                     if items.isEmpty {
                         Label("No fleet plates on watch yet", systemImage: "eye.slash").foregroundStyle(.secondary)
@@ -226,6 +473,17 @@ struct WatchlistView: View {
             }
             .safeAreaInset(edge: .top) { PreviewBanner() }
             .navigationTitle("Watchlist")
+            // Keep dismissal reachable when the iOS keyboard's return key is
+            // outside the accessibility viewport (large text and simulator
+            // keyboards can place that key below the scroll container).
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { plateFocused = false }
+                        .accessibilityIdentifier("watchlist-keyboard-done")
+                }
+            }
+            .task { plateFocused = true }
             .alert("Could not save watchlist", isPresented: Binding(get: { errorText != nil }, set: { if !$0 { errorText = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(errorText ?? "") }
@@ -247,9 +505,59 @@ struct WatchlistView: View {
             // including deletion and mute. Never append to an outdated defaults array.
             let saved = try modelContext.fetch(FetchDescriptor<WatchlistItem>())
             if !PreviewFixtures.isEnabled {
-                UserDefaults.standard.set(WatchlistNotificationMirror.plates(from: saved), forKey: "watchlistPlates")
+                let plates = WatchlistNotificationMirror.plates(from: saved)
+                UserDefaults.standard.set(plates, forKey: "watchlistPlates")
+                WatchlistConnectivity.shared.send(plates: plates)
             }
             return true
         } catch { modelContext.rollback(); errorText = error.localizedDescription; return false }
+    }
+}
+
+/// Past watchlist alerts, kept after the notification is dismissed. Local only; holds the plate you watched, the unit and the
+/// ~1 km cell — no image, exact location or person.
+struct AlertHistoryView: View {
+    @State private var history = AlertHistoryStore.load()
+    @State private var confirmingClear = false
+
+    var body: some View {
+        List {
+            if history.records.isEmpty {
+                PWEmptyState(title: "No alerts yet",
+                             message: "When a watchlisted public fleet plate is published, the alert is kept here.",
+                             systemImage: "bell")
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            } else {
+                Section("Newest first") {
+                    ForEach(history.records) { record in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack { PlateBadge(text: record.plate); Spacer()
+                                Text(record.alertedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                                    .font(.caption).foregroundStyle(.secondary) }
+                            HStack(spacing: 12) {
+                                if let unit = record.unitNumber { Label("Unit \(unit)", systemImage: "number") }
+                                if let cell = record.geohash6 { Label(cell, systemImage: "mappin.and.ellipse").monospaced() }
+                            }.font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets.sorted(by: >) { history.remove(history.records[index].id) }
+                        AlertHistoryStore.save(history)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Alert history")
+        .toolbar {
+            if !history.records.isEmpty {
+                Button("Clear", role: .destructive) { confirmingClear = true }
+            }
+        }
+        .confirmationDialog("Clear alert history?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Clear all", role: .destructive) { history.clear(); AlertHistoryStore.save(history) }
+            Button("Cancel", role: .cancel) {}
+        }
+        .onAppear { history = AlertHistoryStore.load() }
     }
 }

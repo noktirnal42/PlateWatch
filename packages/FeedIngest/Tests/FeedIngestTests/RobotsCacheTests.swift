@@ -6,6 +6,7 @@ import XCTest
 final class RobotsStubProtocol: URLProtocol {
     nonisolated(unsafe) static var responder: ((URLRequest) -> (Int, String, Data))? = nil
     nonisolated(unsafe) static var requestCount = 0
+    nonisolated(unsafe) static var failureCode: URLError.Code?
     /// Extra response headers (e.g. `Server`), reset by tests that set them.
     nonisolated(unsafe) static var extraHeaders: [String: String] = [:]
 
@@ -14,6 +15,9 @@ final class RobotsStubProtocol: URLProtocol {
 
     override func startLoading() {
         Self.requestCount += 1
+        if let code = Self.failureCode {
+            client?.urlProtocol(self, didFailWithError: URLError(code)); return
+        }
         guard let respond = Self.responder else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
@@ -52,7 +56,65 @@ final class RobotsCacheTests: XCTestCase {
 
     override func tearDown() {
         RobotsStubProtocol.responder = nil
+        RobotsStubProtocol.failureCode = nil
         RobotsStubProtocol.requestCount = 0
+    }
+
+    func testNevadaPublishedStreamPlaceholderExceptionIsScopedAndKeepsRealRefusals() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RobotsStubProtocol.self]
+        let url = URL(string: "https://d1wse1.its.nv.gov/vegasxcd01/synthetic_public.stream/playlist.m3u8")!
+        func cache() -> RobotsCache { RobotsCache(session: URLSession(configuration: config), userAgent: userAgent, publicAPIPermissions: PublicAPIPermission.nevada511Video, maximumAttempts: 1) }
+        RobotsStubProtocol.responder = { _ in (200, "text/html", Data("<html><head><title>Wowza Streaming Engine 4</title></head></html>".utf8)) }
+        let allowed = await cache().decision(for: url)
+        XCTAssertTrue(allowed.isAllowed)
+        for ext in ["ts", "m4s", "mp4", "aac", "key"] {
+            let child = await cache().decision(for: url.deletingLastPathComponent().appendingPathComponent("segment.\(ext)"))
+            XCTAssertTrue(child.isAllowed)
+        }
+        for raw in ["https://other.example/vegasxcd01/a.stream/playlist.m3u8", "https://d1wse1.its.nv.gov/private/playlist.m3u8", "https://d1wse1.its.nv.gov/vegasxcd01/a.jpg"] {
+            let refused = await cache().decision(for: URL(string: raw)!)
+            XCTAssertFalse(refused.isAllowed)
+        }
+        RobotsStubProtocol.responder = { _ in (200, "text/plain", Data("User-agent: *\nDisallow: /\n".utf8)) }
+        let policyRefusal = await cache().decision(for: url)
+        XCTAssertFalse(policyRefusal.isAllowed)
+        RobotsStubProtocol.responder = { _ in (403, "text/html", Data()) }
+        let authRefusal = await cache().decision(for: url)
+        XCTAssertFalse(authRefusal.isAllowed)
+        RobotsStubProtocol.failureCode = .serverCertificateUntrusted
+        let tlsRefusal = await cache().decision(for: url)
+        XCTAssertFalse(tlsRefusal.isAllowed)
+        RobotsStubProtocol.failureCode = nil
+    }
+
+    func testBatchUsesOnePolicySnapshotEvenWhenCacheExpiresImmediately() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RobotsStubProtocol.self]
+        RobotsStubProtocol.responder = { _ in
+            (200, "text/plain", Data("User-agent: *\nDisallow: /private/\n".utf8))
+        }
+        let cache = RobotsCache(session: URLSession(configuration: config), userAgent: userAgent,
+                                ttl: 0, maximumAttempts: 1)
+        let answers = await cache.decisions(for: [makeURL(path: "/public/image.jpg"),
+                                                  makeURL(path: "/private/image.jpg"),
+                                                  makeURL(path: "/public/other.jpg")])
+        XCTAssertEqual(answers.map(\.isAllowed), [true, false, true])
+        XCTAssertEqual(RobotsStubProtocol.requestCount, 1)
+        _ = await cache.decision(for: makeURL())
+        XCTAssertEqual(RobotsStubProtocol.requestCount, 2, "A later request still observes cache expiry")
+    }
+
+    func testCaltransTimeoutRemainsUnavailableWithHostDiagnostic() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RobotsStubProtocol.self]
+        RobotsStubProtocol.failureCode = .timedOut
+        let cache = RobotsCache(session: URLSession(configuration: config), userAgent: userAgent,
+                                publicAPIPermissions: [.caltransCCTV], maximumAttempts: 1)
+        let result = await cache.decision(for: URL(string: "https://cwwp2.dot.ca.gov/data/d8/cctv/image/test.jpg")!)
+        guard case .unavailable(let message) = result else { return XCTFail("Timeout must not bypass policy") }
+        XCTAssertTrue(message.contains("cwwp2.dot.ca.gov"))
+        XCTAssertTrue(message.contains("No robots refusal"))
     }
 
     // MARK: - Basic Allow/Disallow

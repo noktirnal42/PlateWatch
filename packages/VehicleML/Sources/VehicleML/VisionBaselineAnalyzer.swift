@@ -264,9 +264,12 @@ public struct VisionBaselineAnalyzer: AnalysisStage {
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
 
-        var fastHits = try await VisionTextRunner.recognize(
+        // OCR is an enrichment pass. Vision can reject an otherwise valid camera
+        // image (for example CRImageReaderError on an unusual JPEG); that must not
+        // discard the frame or suppress generic vehicle geometry from later stages.
+        var fastHits = (try? await VisionTextRunner.recognize(
             in: pixelBuffer, level: context.thorough ? .accurate : .fast, languageCorrection: false,
-            minimumTextHeight: context.thorough ? Self.thoroughMinimumTextHeight : 0)
+            minimumTextHeight: context.thorough ? Self.thoroughMinimumTextHeight : 0)) ?? []
 
         if context.thorough {
             let tiled = await VisionTextRunner.recognizeTiled(
@@ -280,6 +283,7 @@ public struct VisionBaselineAnalyzer: AnalysisStage {
         var hypotheses: [PlateHypothesis] = []
         var officialPlates: [PlateObservation] = []
         for hit in fastHits {
+            if context.suppressCameraCaptions && CameraCaptionFilter.isInCaptionBand(NormalizedBox(visionRect: hit.box)) { continue }
             let text = hit.texts.first ?? ""
             let aspect = Double(hit.box.width / max(hit.box.height, 0.0001))
             let normalized = Plate.normalize(text)
@@ -340,6 +344,9 @@ public struct VisionBaselineAnalyzer: AnalysisStage {
         where context.readPlates && !plates.contains(where: { Plate.normalize($0.best?.text ?? "") == official.best?.text }) {
             plates.append(official)
         }
+        if context.suppressCameraCaptions {
+            plates.removeAll { CameraCaptionFilter.isInCaptionBand($0.boundingBox) }
+        }
         plates.sort { ($0.best?.confidence ?? 0) > ($1.best?.confidence ?? 0) }
 
         // Baseline mode carries no vehicle detector: plate regions define
@@ -367,7 +374,7 @@ public struct VisionBaselineAnalyzer: AnalysisStage {
         }
 
         Self.applyCue(VehicleCueClassifier.classify(pixelBuffer), sceneText: sceneText, to: &vehicles)
-        if context.thorough { await Self.nameFleetVehicles(&vehicles, pixelBuffer: pixelBuffer) }
+        if context.thorough { await Self.nameFleetVehicles(&vehicles, pixelBuffer: pixelBuffer, suppressCameraCaptions: context.suppressCameraCaptions) }
 
         return DetectionFrame(timestamp: context.timestamp,
                               imageSize: CGSize(width: width, height: height),
@@ -384,23 +391,27 @@ public struct VisionBaselineAnalyzer: AnalysisStage {
             .map { CGRect(x: $0.box.x, y: 1 - ($0.box.y + $0.box.height), width: $0.box.width, height: $0.box.height) }
     }
 
+    /// Fleet door text, an official plate, or a fleet classifier cue. Evidence only — never a gate input by itself.
+    static func hasFleetEvidence(_ v: VehicleObservation) -> Bool {
+        SceneTextHeuristics.parse(v.sceneText).hasFleetKeyword
+            || v.plates.contains { $0.best?.isOfficialPlate == true }
+            || (v.vehicleClass.isFleet && v.classConfidence > 0)
+    }
+
     /// A vehicle that already has fleet evidence (fleet door text, an official plate, or a fleet
     /// classifier cue) but whose agency place could not be read gets one more look with
     /// contrast-enhanced OCR. The result is stored apart (`enhancedText`) and used only to
     /// *name* the agency — so it can never turn a non-fleet vehicle into a fleet one.
-    static func nameFleetVehicles(_ vehicles: inout [VehicleObservation], pixelBuffer: CVPixelBuffer) async {
+    static func nameFleetVehicles(_ vehicles: inout [VehicleObservation], pixelBuffer: CVPixelBuffer, suppressCameraCaptions: Bool = false) async {
         let resolver = IdentityResolver()
         let candidates = vehicles.indices.filter { i in
-            let v = vehicles[i]
-            let fleetEvidence = SceneTextHeuristics.parse(v.sceneText).hasFleetKeyword
-                || v.plates.contains { $0.best?.isOfficialPlate == true }
-                || (v.vehicleClass.isFleet && v.classConfidence > 0)
-            return fleetEvidence && resolver.resolve(vehicle: v).agency?.place == nil
+            hasFleetEvidence(vehicles[i]) && resolver.resolve(vehicle: vehicles[i]).agency?.place == nil
         }
         guard !candidates.isEmpty else { return }
         let hits = await VisionTextRunner.recognizeEnhanced(in: pixelBuffer, minimumTextHeight: thoroughMinimumTextHeight)
         var seen = Set<String>()
         let lines: [SceneTextObservation] = hits.compactMap { hit in
+            if suppressCameraCaptions && CameraCaptionFilter.isInCaptionBand(NormalizedBox(visionRect: hit.box)) { return nil }
             let text = (hit.texts.first ?? "").trimmingCharacters(in: .whitespaces)
             guard text.count >= 3, seen.insert(text.uppercased()).inserted else { return nil }
             return SceneTextObservation(text: text, boundingBox: NormalizedBox(visionRect: hit.box),

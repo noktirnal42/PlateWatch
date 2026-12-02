@@ -8,16 +8,18 @@ import UniformTypeIdentifiers
 /// public-records starting points, and the person-records programme boundary.
 /// Person-record collection is a separate, cited review pipeline (M7).
 struct RecordsPane: View {
-    @State private var tab = 0
-    @State private var agency = ""
-    @State private var state = ""
-    @State private var units = ""
-    @State private var inventory = true
-    @State private var assignments = true
-    @State private var policy = true
-    @State private var retention = true
-    @State private var contracts = false
+    @AppStorage("hubRecords_tab") private var tab = 0
+    @AppStorage("hubRecords_agency") private var agency = ""
+    @AppStorage("hubRecords_state") private var state = ""
+    @AppStorage("hubRecords_units") private var units = ""
+    @AppStorage("hubRecords_inventory") private var inventory = true
+    @AppStorage("hubRecords_assignments") private var assignments = true
+    @AppStorage("hubRecords_policy") private var policy = true
+    @AppStorage("hubRecords_retention") private var retention = true
+    @AppStorage("hubRecords_contracts") private var contracts = false
     @State private var notice = ""
+
+    @State private var visitedTabs: Set<Int> = []
 
     private var canDraft: Bool {
         !agency.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -36,11 +38,25 @@ struct RecordsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Records workspace", selection: $tab) {
-                Text("Fleet FOIA draft").tag(0)
-                Text("Public records directory").tag(1)
-                Text("Public-records programme").tag(2)
-            }.pickerStyle(.segmented).frame(maxWidth: 560)
-            if tab == 0 { builder } else if tab == 1 { directory } else { programme }
+                Text("FOIA draft").tag(0)
+                Text("Requests").tag(3)
+                Text("Court & lists").tag(4)
+                Text("People").tag(5)
+                Text("Feeds").tag(6)
+                Text("Directory").tag(1)
+                Text("Programme").tag(2)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 640)
+            ZStack {
+                if tab == 0 || visitedTabs.contains(0) { builder.opacity(tab == 0 ? 1 : 0).allowsHitTesting(tab == 0).accessibilityHidden(tab != 0).disabled(tab != 0) }
+                if tab == 1 || visitedTabs.contains(1) { directory.opacity(tab == 1 ? 1 : 0).allowsHitTesting(tab == 1).accessibilityHidden(tab != 1).disabled(tab != 1) }
+                if tab == 3 || visitedTabs.contains(3) { RecordsRequestsView().opacity(tab == 3 ? 1 : 0).allowsHitTesting(tab == 3).accessibilityHidden(tab != 3).disabled(tab != 3) }
+                if tab == 4 || visitedTabs.contains(4) { RecordsCourtListsView().opacity(tab == 4 ? 1 : 0).allowsHitTesting(tab == 4).accessibilityHidden(tab != 4).disabled(tab != 4) }
+                if tab == 5 || visitedTabs.contains(5) { RecordsPeopleView().opacity(tab == 5 ? 1 : 0).allowsHitTesting(tab == 5).accessibilityHidden(tab != 5).disabled(tab != 5) }
+                if tab == 6 || visitedTabs.contains(6) { RecordsFeedsView().opacity(tab == 6 ? 1 : 0).allowsHitTesting(tab == 6).accessibilityHidden(tab != 6).disabled(tab != 6) }
+                if tab == 2 || visitedTabs.contains(2) { programme.opacity(tab == 2 ? 1 : 0).allowsHitTesting(tab == 2).accessibilityHidden(tab != 2).disabled(tab != 2) }
+            }
+            .onChange(of: tab) { _, value in visitedTabs.insert(value) }
+            .onAppear { visitedTabs.insert(tab) }
         }.padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -191,6 +207,21 @@ struct RecordsPane: View {
                      note: "Authoritative but per-page fees; no bulk automated access — verify every docket against the filing.",
                      citationType: .courtDocket),
 
+        RecordSource(name: "50-a.org — DA adverse credibility lists",
+                     category: .watchdog, states: ["NY"],
+                     url: URL(string: "https://www.50-a.org/credibility")!,
+                     note: "Published NYC prosecutor credibility lists with links to released documents. Verify each entry against its original release; no automatic import.",
+                     citationType: .bradyList),
+        RecordSource(name: "ABC15 — Maricopa County Tier 2 Brady records",
+                     category: .watchdog, states: ["AZ"],
+                     url: URL(string: "https://www.abc15.com/news/local-news/investigations/brady-list/database-mcaos-more-secretive-brady-list")!,
+                     note: "Reporter-obtained public records and an embedded historical list. Preserve the stated release date and Tier 2 distinction; not a current certification decision.",
+                     citationType: .newsReport),
+        RecordSource(name: "Giglio-Brady List — independent aggregator",
+                     category: .watchdog, states: [],
+                     url: URL(string: "https://giglio-bradylist.com/brady-list")!,
+                     note: "Includes citizen reports and other record types, not solely prosecutor-issued Brady entries. Original-document verification required; automated access is unverified (403 during research).",
+                     citationType: .newsReport),
         RecordSource(name: "Invisible Institute — Citizens Police Data Project",
                      category: .watchdog, states: ["IL"],
                      url: URL(string: "https://citizenspolicedataproject.com/")!,
@@ -208,7 +239,7 @@ struct RecordsPane: View {
                      citationType: .fleetRegistry),
     ]
 
-    @State private var query = ""
+    @AppStorage("hubRecords_query") private var query = ""
 
     private var grouped: [(RecordSource.Category, [RecordSource])] {
         let filtered = query.isEmpty
@@ -253,7 +284,7 @@ struct RecordsPane: View {
                                 }
                                 Spacer()
                                 Button("Open") { NSWorkspace.shared.open(source.url) }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(HUDButtonStyle())
                             }
                         }
                     }

@@ -45,10 +45,10 @@
       "task": "vehicle-type-classification",
       "version": "0.1.0",
       "url": "https://github.com/noktirnal42/PlateWatch/releases/download/models-v0.1.0/vehicle-type-classifier.aar",
-      "sha256": "6f0aa0e85c247838158c8824de7ef648b003efb1c8e80b84cff293387c8e6b32",
+      "sha256": "728ff6aaca8da8d20cad646c5a8edd68b23311a4e501f2644d12948cd88ce01e",
       "sourceURL": "https://huggingface.co/dima806/vehicle_10_types_image_detection",
       "license": "Apache-2.0",
-      "inputDescription": "IMAGE 224x224 RGB; ViT-B/16 10 vehicle types (car, truck, bus, motorcycle, bicycle, etc.)",
+      "inputDescription": "TENSOR pixel_values float32 NCHW [1,3,224,224], RGB, scale 1/255, mean 0.5, std 0.5; ViT-B/16, 10 vehicle types; outputs logits (apply softmax)",
       "minimumOS": "17.0",
       "format": "aar",
       "notes": "10-class vehicle type classifier. Used to route detection to specialized stages. Palettization skipped (coremltools API drift); float16 weights."
@@ -58,7 +58,7 @@
       "task": "vehicle-make-model-classification",
       "version": "0.1.0",
       "url": "https://github.com/noktirnal42/PlateWatch/releases/download/models-v0.1.0/vehicle-make-model-classifier.aar",
-      "sha256": "ab041e767b1f2a7016836e97d337affae9e1051d4253de4a9b437fcf7d733a33",
+      "sha256": "b1f589332e4e87af061cd4aca10aedb1d8b8a8704237762e5a556c8f53acc407",
       "sourceURL": "https://huggingface.co/dima806/car_models_image_detection",
       "license": "Apache-2.0",
       "inputDescription": "IMAGE 224x224 RGB; ViT-B/16 car model classifier",
@@ -78,6 +78,50 @@
       "minimumOS": "17.0",
       "format": "aar",
       "notes": "OSNet x0.25 trained on MSMT17 (person re-ID), transfers to vehicle re-ID. Converted via deep-person-reid (torchreid) PyTorch trace -> CoreML mlprogram. Complements the Vision feature-print fallback."
+    }
+  ],
+  "agentModels": [
+    {
+      "name": "hub-local-qwen-1.5b",
+      "task": "bounded-local-agent",
+      "repository": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+      "revision": "8b403126fc14f14cfc99bb4cfa72ecbc129ea677",
+      "license": "Apache-2.0",
+      "format": "mlx-safetensors-4bit",
+      "sourceURL": "https://huggingface.co/mlx-community/Qwen2.5-1.5B-Instruct-4bit/tree/8b403126fc14f14cfc99bb4cfa72ecbc129ea677",
+      "notes": "Read-only shared Hugging Face cache. No automatic download; all cached blobs verified before first load. Agent metadata is separate from CoreML registry entries. See docs/AGENT-INTEGRATION.md."
+    }
+  ],
+  "hostedModels": [
+    {
+      "name": "nvidia/nemotron-3-super-120b-a12b",
+      "task": "bounded-hosted-agent",
+      "license": "NVIDIA Nemotron Open Model License; NVIDIA API Trial Terms",
+      "sourceURL": "https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3-super-120b-a12b"
+    },
+    {
+      "name": "nvidia/nemotron-3-embed-1b",
+      "task": "public-passage-embedding",
+      "license": "OpenMDW-1.1; NVIDIA API Trial Terms",
+      "sourceURL": "https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3-embed-1b"
+    },
+    {
+      "name": "nvidia/llama-nemotron-rerank-vl-1b-v2",
+      "task": "public-passage-reranking",
+      "license": "NVIDIA Open Model License; Llama 3.2 Community License additional terms; NVIDIA API Trial Terms",
+      "sourceURL": "https://docs.api.nvidia.com/nim/reference/nvidia-llama-nemotron-rerank-vl-1b-v2"
+    },
+    {
+      "name": "nvidia/nemotron-parse",
+      "task": "public-page-extraction",
+      "license": "NVIDIA Community Model License; tokenizer CC-BY-4.0; NVIDIA API Trial Terms",
+      "sourceURL": "https://build.nvidia.com/nvidia/nemotron-parse/modelcard"
+    },
+    {
+      "name": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "task": "public-vehicle-geometry-benchmark",
+      "license": "OpenMDW-1.1; NVIDIA API Trial Terms",
+      "sourceURL": "https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b/modelcard"
     }
   ]
 }
