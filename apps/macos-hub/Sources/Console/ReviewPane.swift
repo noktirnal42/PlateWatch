@@ -16,6 +16,7 @@ protocol ReviewHubProviding {
     func publishCloudKitHistory() async
     @discardableResult
     func openCaptureSource(_ source: CaptureSourceDTO) -> Bool
+    func canOpenCaptureSource(_ source: CaptureSourceDTO) -> Bool
 }
 
 struct ReviewPane: View {
@@ -160,16 +161,25 @@ struct ReviewPane: View {
                 TableColumn("Unit") { Text($0.unit).help($0.unit) }.width(64)
             TableColumn("Camera") { row in
                 if let source = row.source {
-                    HStack(spacing: 5) {
-                        Button("Open Live") {
-                            if !hub!.openCaptureSource(source) { discardError = "Camera is no longer in the confirmed feed catalogue." }
+                    if hub?.canOpenCaptureSource(source) == true {
+                        HStack(spacing: 5) {
+                            Button("Open Live") {
+                                if hub?.openCaptureSource(source) != true {
+                                    discardError = "Camera is no longer in the confirmed feed catalogue."
+                                }
+                            }
+                            .buttonStyle(.link)
+                            Text(source.name).lineLimit(1).help(source.url?.absoluteString ?? source.name)
                         }
-                        .buttonStyle(.link)
-                        .disabled(hub == nil || source.id == nil)
-                        Text(source.name).lineLimit(1).help(source.url?.absoluteString ?? source.name)
+                    } else {
+                        Label("Unavailable", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                            .help("Saved camera \(source.name) is no longer present in the confirmed feed catalogue.")
                     }
                 } else {
-                    Text("Not recorded").foregroundStyle(.secondary)
+                    Text("Not recorded")
+                        .foregroundStyle(.secondary)
+                        .help("This capture predates camera provenance tracking, or the source was not available when it was recorded.")
                 }
             }.width(min: 130, ideal: 220, max: 340)
                 TableColumn("Area") { Text($0.area).monospaced() }.width(65)

@@ -404,6 +404,11 @@ final class HubController: ObservableObject, ReviewHubProviding {
         return true
     }
 
+    func canOpenCaptureSource(_ source: CaptureSourceDTO) -> Bool {
+        guard let id = source.id, let current = activeFeedSources[id] else { return false }
+        return current.mayBeAnalysed && current.kind != .rtsp && !favorites.isBlocked(id)
+    }
+
     /// Watched selection = the persisted eye toggles, plus whatever feed is
     /// open in Live (it is analysed while open, regardless of its toggle).
     private var watchedForRunner: Set<UUID> {
@@ -1320,9 +1325,21 @@ final class HubController: ObservableObject, ReviewHubProviding {
     }
 
     private func captureSourceDTO(for source: PublicFeedSource) -> CaptureSourceDTO {
-        CaptureSourceDTO(id: source.id, name: source.name, url: source.url,
+        CaptureSourceDTO(id: source.id, name: source.name, url: Self.redactedPublicURL(source.url),
                          kind: source.kind.rawValue, state: source.state,
                          citation: source.citation)
+    }
+
+    /// Keep provenance useful without persisting obvious query-string credentials or
+    /// one-time signatures. Live reopening always uses the catalogue UUID, never this URL.
+    private static func redactedPublicURL(_ url: URL) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let sensitiveNames: Set<String> = ["key", "apikey", "api_key", "token", "access_token", "signature", "sig", "auth", "authorization"]
+        components.queryItems = components.queryItems?.filter {
+            !sensitiveNames.contains($0.name.lowercased())
+        }
+        components.fragment = nil
+        return components.url
     }
 
     /// Identity for a sighting from a fixed camera: the camera's operator-set position is the location hint
