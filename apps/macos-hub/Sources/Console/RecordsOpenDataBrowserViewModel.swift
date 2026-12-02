@@ -1,3 +1,4 @@
+import CryptoKit
 import AccountabilityKit
 import PlateKit
 import SwiftUI
@@ -279,7 +280,7 @@ final class RecordsOpenDataBrowserViewModel: ObservableObject {
 
         // Create citation
         let excerpt = "\(allRows.count) rows from \(dataset.domain)/\(dataset.id) (\(recordType.label))"
-        let hash = Hashing.sha256Hex(excerpt)
+        let hash = SHA256.hash(data: Data(excerpt.utf8)).map { String(format: "%02x", $0) }.joined()
         let citation = SourceCitation(
             sourceType: .openDataPortal,
             url: dataset.datasetPage,

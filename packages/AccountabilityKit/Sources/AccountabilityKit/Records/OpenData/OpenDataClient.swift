@@ -119,8 +119,9 @@ public actor OpenDataClient: Sendable {
         domain: String,
         datasetID: String,
         recordType: RecordType,
-        queryText: String,
+        queryText: String? = nil,
         limit: Int = 100,
+        offset: Int = 0,
         allowedDomains: Set<String> = []
     ) async throws -> [OpenDataRow] {
         let query = try SoQLQuery(
@@ -130,8 +131,8 @@ public actor OpenDataClient: Sendable {
             whereClause: nil,
             orderBy: ":id",
             limit: limit,
-            offset: 0,
-            fullText: queryText,
+            offset: offset,
+            fullText: (queryText?.isEmpty == false) ? queryText : nil,
             recordType: recordType,
             allowedDomains: allowedDomains
         )

@@ -372,7 +372,7 @@ struct RowDetailView: View {
 
 // MARK: - Save Dialog
 
-private struct SaveResultsDialog: View {
+struct SaveResultsDialog: View {
     @ObservedObject var viewModel: RecordsOpenDataBrowserViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var format = ExportFormat.csv
@@ -452,7 +452,7 @@ private struct SaveResultsDialog: View {
                 includeAllPages: includeAllPages,
                 maxRows: maxRows,
                 name: artifactName.isEmpty ? nil : artifactName,
-                progress: { p in await MainActor.run { saveProgress = p } }
+                progress: { p in Task { @MainActor in saveProgress = p } }
             )
             await MainActor.run {
                 saveSuccess = true
@@ -472,7 +472,7 @@ private struct SaveResultsDialog: View {
 
 // MARK: - Attach Dialog
 
-private struct AttachResultsDialog: View {
+struct AttachResultsDialog: View {
     @ObservedObject var viewModel: RecordsOpenDataBrowserViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var targetType = AttachTargetType.agency

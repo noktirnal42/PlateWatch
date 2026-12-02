@@ -84,7 +84,6 @@ targets:
       - Sources/Console/RecordsOpenDataView.swift
       - Sources/Console/RecordsOpenDataBrowser.swift
       - Sources/Console/RecordsOpenDataBrowserViewModel.swift
-      - Tests/OpenDataViewTests.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

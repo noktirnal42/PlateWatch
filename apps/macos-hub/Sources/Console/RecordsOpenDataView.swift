@@ -173,7 +173,7 @@ struct RecordsOpenDataView: View {
 
 // MARK: - Dataset Row
 
-private struct DatasetRow: View {
+struct DatasetRow: View {
     let dataset: OpenDataset
 
     var body: some View {
@@ -225,7 +225,7 @@ private struct DatasetRow: View {
 
 // MARK: - Dataset Metadata View
 
-private struct DatasetMetadataView: View {
+struct DatasetMetadataView: View {
     let dataset: OpenDataset
 
     var body: some View {
