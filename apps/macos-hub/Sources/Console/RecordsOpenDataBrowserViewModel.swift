@@ -37,6 +37,10 @@ final class RecordsOpenDataBrowserViewModel: ObservableObject {
     @Published var isSaving = false
     var cancelSaveFlag = false
 
+    // Progress state for loading
+    @Published var loadingProgress: Double = 0
+    @Published var loadingStatus: String = ""
+
     // Saved searches
     @Published var savedSearches: [SavedOpenDataQuery] = []
     @Published var showSaveSearchSheet = false
@@ -62,6 +66,7 @@ final class RecordsOpenDataBrowserViewModel: ObservableObject {
     private let workspace = RecordsWorkspace.shared
     private var allFetchedRows: [OpenDataRow] = []
     private var saveTask: Task<Void, Never>?
+    private var loadTask: Task<Void, Never>?
 
     // MARK: - Initialization
 
@@ -111,35 +116,67 @@ final class RecordsOpenDataBrowserViewModel: ObservableObject {
             return
         }
 
+        // Cancel any existing load
+        loadTask?.cancel()
+        
         isLoadingData = true
         dataError = nil
-        defer { isLoadingData = false }
+        loadingProgress = 0
+        loadingStatus = "Connecting to \(dataset.domain)..."
+        defer { 
+            isLoadingData = false
+            loadingProgress = 0
+            loadingStatus = ""
+        }
 
-        do {
-            let rows = try await client.searchRows(
-                domain: dataset.domain,
-                datasetID: dataset.id,
-                recordType: recordType,
-                queryText: localFilter.isEmpty ? nil : localFilter,
-                limit: pageSize,
-                offset: page * pageSize
-            )
+        loadTask = Task {
+            do {
+                loadingStatus = "Fetching page \(page + 1)..."
+                loadingProgress = 0.3
+                
+                let rows = try await client.searchRows(
+                    domain: dataset.domain,
+                    datasetID: dataset.id,
+                    recordType: recordType,
+                    queryText: localFilter.isEmpty ? nil : localFilter,
+                    limit: pageSize,
+                    offset: page * pageSize
+                )
+                
+                try Task.checkCancellation()
+                
+                loadingStatus = "Processing \(rows.count) rows..."
+                loadingProgress = 0.7
+                
+                currentPage = page
+                currentRows = rows
+                totalPages = max(1, (rows.count + pageSize - 1) / pageSize)
+                totalRows = max(totalRows, (page * pageSize) + rows.count)
 
-            currentPage = page
-            currentRows = rows
-            totalPages = max(1, (rows.count + pageSize - 1) / pageSize) // This is just for the current batch
-
-            // For total rows, we'd need a separate count query or estimate
-            // For now, use the fetched count as a minimum
-            totalRows = max(totalRows, (page * pageSize) + rows.count)
-
-            // Initialize visible columns with all allowed columns on first load
-            if visibleColumns.isEmpty, let allowlist {
-                visibleColumns = allowlist.allowed
+                // Initialize visible columns with all allowed columns on first load
+                if visibleColumns.isEmpty, let allowlist {
+                    visibleColumns = allowlist.allowed
+                }
+                
+                loadingProgress = 1.0
+                loadingStatus = "Loaded \(rows.count) rows"
+                
+                // Clear status after a moment
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+                if !Task.isCancelled {
+                    loadingStatus = ""
+                }
+            } catch is CancellationError {
+                // Expected when cancelled
+                dataError = nil
+                currentRows = []
+            } catch {
+                // Show real error text, never empty success
+                dataError = "Failed to load data: \(error.localizedDescription)"
+                currentRows = []
+                loadingProgress = 0
+                loadingStatus = ""
             }
-        } catch {
-            dataError = error.localizedDescription
-            currentRows = []
         }
     }
 

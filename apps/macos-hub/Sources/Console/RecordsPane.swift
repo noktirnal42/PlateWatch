@@ -58,7 +58,7 @@ struct RecordsPane: View {
                 if tab == 6 || visitedTabs.contains(6) { RecordsFeedsView().opacity(tab == 6 ? 1 : 0).allowsHitTesting(tab == 6).accessibilityHidden(tab != 6).disabled(tab != 6) }
                 if tab == 7 || visitedTabs.contains(7) { RecordsInboxView().opacity(tab == 7 ? 1 : 0).allowsHitTesting(tab == 7).accessibilityHidden(tab != 7).disabled(tab != 7) }
                 if tab == 2 || visitedTabs.contains(2) { programme.opacity(tab == 2 ? 1 : 0).allowsHitTesting(tab == 2).accessibilityHidden(tab != 2).disabled(tab != 2) }
-                if tab == 8 || visitedTabs.contains(8) { RecordsOpenDataView().opacity(tab == 8 ? 1 : 0).allowsHitTesting(tab == 8).accessibilityHidden(tab != 8).disabled(tab != 8) }
+                if tab == 8 || visitedTabs.contains(8) { RecordsOpenDataBrowser().opacity(tab == 8 ? 1 : 0).allowsHitTesting(tab == 8).accessibilityHidden(tab != 8).disabled(tab != 8) }
             }
             .onChange(of: tab) { _, value in visitedTabs.insert(value) }
             .onAppear { visitedTabs.insert(tab) }

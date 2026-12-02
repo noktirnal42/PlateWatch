@@ -29,6 +29,7 @@ public struct OpenDataAllowlist: Sendable, Hashable, Codable {
     public var selectFields: [String] { Array(allowed).sorted() }
 
     /// Filters a row dictionary to keep only allowlisted fields (case-insensitive match).
+    /// Returns all matched columns; if no columns match, returns an empty dict (row will be kept but empty).
     public func filter(_ row: [String: Any]) -> [String: Any] {
         var out: [String: Any] = [:]
         for (k, v) in row {
@@ -38,6 +39,26 @@ public struct OpenDataAllowlist: Sendable, Hashable, Codable {
             }
         }
         return out
+    }
+    
+    /// Filters a row and returns both matched and unmatched (unknown) columns.
+    /// Useful for showing what was withheld.
+    public func filterWithUnknown(_ row: [String: Any]) -> (matched: [String: Any], unknown: [String: Any]) {
+        var matched: [String: Any] = [:]
+        var unknown: [String: Any] = [:]
+        for (k, v) in row {
+            let key = k.lowercased()
+            if blocked.contains(where: { $0.lowercased() == key }) {
+                // Blocked columns are never included
+                continue
+            }
+            if allowed.contains(where: { $0.lowercased() == key }) {
+                matched[k] = v
+            } else {
+                unknown[k] = v
+            }
+        }
+        return (matched, unknown)
     }
 
     /// The canonical allowlists for all 49 record types. Keep in sync with `RecordType` cases.
@@ -72,13 +93,17 @@ public struct OpenDataAllowlist: Sendable, Hashable, Codable {
         ], defaultSelectAllowedOnly: true),
 
         .useOfForce: .init(type: .useOfForce, allowed: [
+            // Common standardized names
             "incident_id", "report_number", "date", "time", "location_type", "block_address",
             "district", "beat", "force_type", "force_description", "weapon_type",
             "subject_armed", "subject_resistance", "injury_officer", "injury_subject",
             "officer_id", "officer_name", "officer_rank", "unit_id", "supervisor_id",
-            "review_status", "review_date", "policy_compliance"
+            "review_status", "review_date", "policy_compliance",
+            // Seattle / real-world variants
+            "uniqueid", "incident_num", "incident_type", "occured_date_time", "precinct",
+            "sector", "subject_id", "subject_race", "subject_gender"
         ], blocked: [
-            "subject_name", "subject_dob", "subject_age", "subject_race", "subject_sex",
+            "subject_name", "subject_dob", "subject_age", "subject_sex",
             "subject_address", "subject_phone", "subject_ssn", "subject_dl", "subject_medical",
             "witness_name", "witness_address", "witness_phone", "witness_statement",
             "civilian_name", "civilian_address", "civilian_phone"
