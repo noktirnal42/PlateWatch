@@ -63,27 +63,46 @@ assets are in scope. Their families, homes, and off-duty private lives are not.
 assigned to D756, what agency, what does the public record say about them",
 with links a journalist or resident can independently verify.
 
-## Location firewall (added in review — a gap in the first draft)
+## Person↔location join (location firewall removed 2026-12-01 — owner reversal)
 
-Take-home and assigned vehicles are the sharp edge of the cross-reference chain.
-A cruiser seen parked overnight, joined to a person via `UnitAssignment`, would
-**derive an officer's home location** even though no home address is ever
-collected — exactly what Rule 6 forbids. Therefore:
+The original location firewall (no person-linked sighting location, no per-person
+timeline/map, residential-hours frames produce no person link) is **removed** by
+owner direction; see LEGAL-ETHICS addendum 2026-12-01 (2). The earlier concern
+stands on the record — take-home and assigned vehicles are the sharp edge of the
+cross-reference chain, and a cruiser seen parked overnight joined to a person
+can *derive* a home location even though no home address is ever collected; the
+owner accepts this trade for recorded public officials, with the protections
+below. Implementation:
 
-- **A person-linked record never carries a sighting location.** Sightings stay
-  agency/unit-level (coarse geohash6, k-anonymous aggregates); the person link
-  is shown as a *cited assignment*, never as "seen at <place> at <time>".
-- No overnight/residential-hours sighting is ever published against a named
-  individual, and the UI must not offer a per-person timeline or map.
-- A moderator confirming a unit↔person link reviews the **link**, not the
-  sighting history; a test asserts that `OfficialProfile`/`PersonLink` types
-  have no location field and cannot be constructed from a `Sighting`.
-- The firewall governs what is **stored and published**. The Rule 6
-  on-device identification flow is the operator's own tool at the moment of
-  capture — it may show the operator which cited-record person matched in
-  this frame — but nothing it displays becomes a published person-location
-  fact: published records still carry no sighting location, and
-  residential-hours frames produce no person link at all.
+- **Vehicle-level watching** (`UnitWatch` + `UnitRecordsIndex`, Hub → Unit watch):
+  watch a fleet *unit + agency*; vehicle-level and agency-level history (unit,
+  agency, coarse geohash6 ~1 km bucket, time); optional **local** alert
+  (`notifyOnMatch`, off by default; macOS notification; no telemetry). A unit
+  number without its agency key matches nothing (unit numbers repeat across
+  agencies; matching fails closed).
+- **Person↔location join** (`PersonSighting`, `UnitRecordsIndex.personSightings*`):
+  sightings join to **any recorded person** (officer or any other recorded
+  person; `OfficialProfile`, which has no location field); per-person history
+  and per-person map render on-device; person-filtered local alerts.
+  - Join uses a `PersonLink` (cited; confirmed for the cited-records view;
+    **inferred links labelled, rejected links hidden**) or a direct
+    sighting→person link requiring confirmed identification.
+  - **Sightings stay fleet-only** (Rule 1) and **private individuals are never
+    tracked, enrolled or matched**; ~1 km buckets; no exact-location capture added.
+  - **No home-address field, no family data, no off-duty records collected or
+    stored, no work–home field added; nothing syncs or publishes; no *published*
+    per-person live maps or presence alerts; no telemetry.** A per-person history
+    can still reveal when/where a unit (and its assigned recorded person) was
+    seen; the residual risk is accepted by owner direction.
+  - **Rule 4 do-no-harm** (`UnitSafetyHold`: DV response, victim services, child
+    protection, undercover-adjacent, `SafetyHold`) excludes units from watching,
+    history, joins and alerts.
+- A moderator confirming a unit↔person link still reviews the **link**; a test
+  asserts `OfficialProfile`/`PersonLink` types have no location field and cannot
+  be constructed from a `Sighting`, while `PersonSighting` carries the sighting
+  location separately. What was **stored** on the person record is unchanged;
+  what is **shown on-device** now includes sighting location. Published records
+  carry no sighting location (nothing person-linked is published at all).
 
 ## Hard guardrails (encoded, not aspirational)
 
@@ -185,13 +204,14 @@ program lawful, accurate, and worth defending:
 - Hub → Records & FOIA → **Requests** and **Court & lists** tabs; Review shows a **cited-records strip** for the selected
   vehicle's unit.
 
-**Location firewall, as implemented:** `UnitRecordsIndex.records(forUnit:agencyKey:)` takes only a unit number and the
-recognised agency's key — no sighting, place, time or camera — so nothing it returns can say where or when anyone was
-seen. It returns only moderator-confirmed `PersonLink`s and cited records, never inferences, and nothing at all when the
-agency was not recognised (unit numbers repeat across agencies). Accepting a candidate stores a cited record but does
-**not** link it to a person; that is a separate choice in the People tab. "Confirmed" here means *the operator confirmed
-it with an external citation* on their own Mac — there is no second-person moderation or publication path yet, and none
-of this syncs. Photos, face matching and live identification are still not built.
+**Person↔location join, as implemented:** `UnitRecordsIndex.records(forUnit:agencyKey:)` takes only a unit number and the
+recognised agency's key and returns only moderator-confirmed `PersonLink`s and cited records, never inferences, nothing
+when the agency was not recognised. `UnitRecordsIndex` (given `sightings`, optional `safetyHolds`) adds
+`sightings(forUnit:agencyKey:)`, `sightings(forAgencyKey:)`, `personSightings()`, `personSightings(forPerson:)`,
+`personSightings(forUnit:agencyKey:)`, `personIDs(forSighting:)`, `UnitWatch`, `UnitWatchEvaluator`, `UnitSafetyHold`;
+Hub → Unit watch exposes these. Accepting a candidate stores a cited record but does **not** link it to a person; that is
+a separate choice in the People tab. "Confirmed" here means *the operator confirmed it with an external citation* on
+their own Mac; nothing syncs or publishes. Biometric matching remains separately gated (Rule 6 jurisdiction gate).
 
 FOIA deadline table: a 2026-10-15 desk check against secondary sources (AG opinions, state guidance) supported IL, CA, MA,
 WA, CT, NH and the NY acknowledgement rule; TX is a certify-or-produce rule; VA was **not** confirmed; California's 2026
@@ -210,10 +230,14 @@ Next implementation sequence for the records workstream:
 4. Preserve the released wording, docket and outcome/status. Keep allegations,
    findings and dispositions distinct, with corrections and appeal support.
 5. Link official photo sources for human verification subject to their licence;
-   do not derive face embeddings or match camera occupants. Keep person records
-   separate from sighting locations, timelines and presence alerts.
+   do not derive face embeddings or match camera occupants. (2026-12-01 owner
+   reversal: on-device person↔location history/maps/local alerts from fleet
+   sightings are built per the person↔location section above; person records
+   still carry no location; nothing publishes.)
 6. Validate citation enforcement, false-match handling, moderation and the
-   location firewall before enabling publication or claiming automation works.
+   person↔location join (and Rule-4 holds) before enabling publication or
+   claiming automation works. Person-level output stays on-device; nothing
+   person-linked publishes.
 
 ## RSS / Atom feed reader (Records → Feeds)
 

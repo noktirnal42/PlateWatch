@@ -5,7 +5,8 @@ import PlateKit
 /// source and can optionally be saved as a local copy (court archive PDFs only) so the file keeps working if the source disappears.
 public struct OfficialArtifact: Sendable, Identifiable, Hashable, Codable {
     /// `file` is anything the operator adds by hand (an attachment, a screenshot, a saved page).
-    public enum Kind: String, Sendable, Codable { case document, exhibit, file }
+    /// `snapshot` is a PDF snapshot of a confirmed finding's web page, captured on-device into the vault.
+    public enum Kind: String, Sendable, Codable { case document, exhibit, file, snapshot }
     public let id: UUID
     public var profileID: OfficialProfile.ID
     public var incidentID: IncidentRecord.ID?

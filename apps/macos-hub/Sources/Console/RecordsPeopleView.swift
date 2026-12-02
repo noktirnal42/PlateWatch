@@ -87,6 +87,10 @@ struct RecordsPeopleView: View {
                     Toggle("Automatic", isOn: Binding(get: { workspace.autoResearchOfficials }, set: { workspace.autoResearchOfficials = $0 }))
                         .toggleStyle(.checkbox).font(.caption)
                         .help("Search court dockets for officials when they are entered and weekly after. Sends only the name you entered to CourtListener. New dockets are added to the Inbox as pending leads.")
+                    Button("Export officer file…", systemImage: "square.and.arrow.up") { exportOfficerFile(p) }.controlSize(.small)
+                        .help("One compressed, integrity-checked archive: profile JSON, findings, artifacts and vault .pwz files. Local only.")
+                    Button("Import officer file…", systemImage: "square.and.arrow.down") { importOfficerFile() }.controlSize(.small)
+                        .help("Re-import an officer archive into this Mac's records. Byte-identical restore.")
                 }
                 if !workspace.lastResearchNote.isEmpty { Text(workspace.lastResearchNote).font(.caption2).foregroundStyle(.secondary) }
                 if let pay = p.compensation, !pay.isEmpty {
@@ -157,7 +161,7 @@ struct RecordsPeopleView: View {
                                             .font(.caption2).foregroundStyle(.secondary).lineLimit(3)
                                     }
                                     Spacer(minLength: 4)
-                                    Button("Confirm") { try? workspace.ledger.confirmFinding(id: f.id) }.controlSize(.small)
+                                    Button("Confirm") { Task { await workspace.confirmFinding(id: f.id) } }.controlSize(.small)
                                     Button("Dismiss") { try? workspace.ledger.dismissFinding(id: f.id) }.controlSize(.small)
                                 }
                             }
@@ -321,6 +325,21 @@ struct RecordsPeopleView: View {
         guard let url = URL(string: confirmURL), url.scheme?.hasPrefix("http") == true else { message = "An external source URL is required."; return }
         do { try workspace.ledger.confirmLink(id: l.id, citation: SourceCitation(sourceType: confirmType, url: url, retrievedAt: Date())); confirmURL = ""; message = "" }
         catch { message = "\(error)" }
+    }
+
+    private func exportOfficerFile(_ p: OfficialProfile) {
+        let panel = NSSavePanel(); panel.allowedContentTypes = [.data]; panel.nameFieldStringValue = p.name + "." + OfficerFileArchive.fileExtension
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try workspace.exportOfficerFile(id: p.id, to: url); workspace.lastError = "Exported officer file to \(url.lastPathComponent)." }
+        catch { workspace.lastError = "Export failed: \(error.localizedDescription)" }
+    }
+
+    private func importOfficerFile() {
+        let panel = NSOpenPanel(); panel.allowsMultipleSelection = false; panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try workspace.importOfficerFile(from: url); workspace.lastError = "Imported officer file \(url.lastPathComponent)." }
+        catch { workspace.lastError = "Import failed: \(error.localizedDescription)" }
     }
 
     private func importRoster() {
