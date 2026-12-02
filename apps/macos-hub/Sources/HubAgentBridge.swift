@@ -277,6 +277,101 @@ final class HubAgentBridge {
         case "sources.list":
             return ["record_sources": try RecordCatalog.all.map(Self.json), "roster_sources": try RosterCatalog.all.map(Self.json),
                     "note": "Source catalogue only; no paid search or external import is triggered"]
+        case "opendata.search":
+            let client = OpenDataClient()
+            let domains = args.domains
+            let results = try await client.searchCatalog(
+                query: args.query?.isEmpty == false ? args.query : nil,
+                domains: domains,
+                categories: nil,
+                tags: nil,
+                limit: min(200, max(1, args.limit ?? 50)),
+                offset: max(0, args.offset ?? 0)
+            )
+            // Filter by record type if provided
+            let filtered = args.record_type.flatMap { RecordType(rawValue: $0) }.map { type in
+                results.filter { $0.recordType == type }
+            } ?? results
+            return ["total": filtered.count, "items": try filtered.map(Self.json)]
+        case "opendata.dataset":
+            guard let domain = args.domain, let id = args.id else { throw BridgeFailure("domain and id are required") }
+            let client = OpenDataClient()
+            let dataset = try await client.getDataset(domain: domain, id: id)
+            return try Self.json(dataset)
+        case "opendata.rows":
+            guard let domain = args.domain, let datasetId = args.dataset_id,
+                  let recordTypeStr = args.record_type,
+                  let recordType = RecordType(rawValue: recordTypeStr) else { throw BridgeFailure("domain, dataset_id, and record_type are required") }
+            let client = OpenDataClient()
+            let query = try SoQLQuery(
+                domain: domain,
+                datasetID: datasetId,
+                select: args.select,
+                whereClause: args.where,
+                orderBy: args.order_by,
+                limit: min(1000, max(1, args.limit ?? 100)),
+                offset: max(0, args.offset ?? 0),
+                fullText: args.full_text,
+                recordType: recordType
+            )
+            let rows = try await client.fetchRows(query)
+            return ["total": rows.count, "items": try rows.map(Self.json)]
+        case "opendata.attach_pending":
+            guard let domain = args.domain, let datasetId = args.dataset_id,
+                  let recordTypeStr = args.record_type,
+                  let recordType = RecordType(rawValue: recordTypeStr),
+                  let rowIds = args.row_ids, !rowIds.isEmpty,
+                  let targetType = args.target_type, let targetId = args.target_id else {
+                throw BridgeFailure("domain, dataset_id, record_type, row_ids, target_type, target_id are required")
+            }
+            // Fetch the rows first to get full OpenDataRow objects
+            let client = OpenDataClient()
+            let query = try SoQLQuery(
+                domain: domain,
+                datasetID: datasetId,
+                select: nil,
+                whereClause: nil,
+                orderBy: ":id",
+                limit: 1000,
+                offset: 0,
+                fullText: nil,
+                recordType: recordType
+            )
+            let allRows = try await client.fetchRows(query)
+            let selectedRows = allRows.filter { rowIds.contains($0.id) }
+            guard !selectedRows.isEmpty else { throw BridgeFailure("No matching rows found for provided IDs") }
+
+            // Parse target
+            let target: AttachedOpenDataRecord.AttachmentTarget
+            switch targetType {
+            case "agency":
+                guard let uuid = UUID(uuidString: targetId) else { throw BridgeFailure("Invalid agency UUID") }
+                target = .agency(uuid)
+            case "official":
+                guard let uuid = UUID(uuidString: targetId) else { throw BridgeFailure("Invalid official UUID") }
+                target = .official(uuid)
+            case "unit":
+                let parts = targetId.split(separator: "|")
+                guard parts.count == 2 else { throw BridgeFailure("unit target_id must be 'unitNumber|agencyKey'") }
+                target = .unit(.init(unitNumber: String(parts[0]), agencyKey: String(parts[1])))
+            case "case":
+                guard let uuid = UUID(uuidString: targetId) else { throw BridgeFailure("Invalid case UUID") }
+                target = .caseRecord(uuid)
+            default:
+                throw BridgeFailure("target_type must be agency, official, unit, or case")
+            }
+
+            let workspace = RecordsWorkspace.shared
+            var results: [String] = []
+            for row in selectedRows {
+                do {
+                    let result = try workspace.ledger.attachOpenDataRow(row, to: target, note: args.note)
+                    results.append(result.attached.id.uuidString)
+                } catch {
+                    results.append("failed: \(error)")
+                }
+            }
+            return ["attached": results.filter { !$0.hasPrefix("failed") }.count, "results": results]
         default: throw BridgeFailure("Unsupported command")
         }
     }
@@ -309,4 +404,8 @@ private struct BridgeArguments: Codable {
     var agency: String?; var state: String?; var units: [String]?
     var feed_id: String?; var group: String?; var filter: String?
     var unit: String?; var agency_key: String?; var source_type: String?; var confidence: Double?; var excerpt: String?
+    // OpenData
+    var domains: [String]?; var record_type: String?; var dataset_id: String?; var domain: String?
+    var select: [String]?; var where: String?; var order_by: String?; var full_text: String?
+    var row_ids: [String]?; var target_type: String?; var target_id: String?; var note: String?
 }

@@ -81,6 +81,7 @@ targets:
       - Sources/Console/UnitWatchNotifier.swift
       - Sources/WebsiteSnapshotter.swift
       - Sources/Console/ReviewQueue.swift
+      - Sources/Console/RecordsOpenDataView.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

@@ -121,6 +121,8 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
     public var artifacts: [OfficialArtifact] = []
     /// When each official (by profile id) was last researched successfully.
     public var researchedAt: [String: Date] = [:]
+    /// Saved open-data searches (query + target + schedule).
+    public var openDataSavedSearches: [SavedOpenDataQuery] = []
 
     public static let maxAuditEntries = 5000
 
@@ -147,6 +149,7 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         identifiedCases = try c.decodeIfPresent([String: Date].self, forKey: .identifiedCases) ?? [:]
         artifacts = try c.decodeIfPresent([OfficialArtifact].self, forKey: .artifacts) ?? []
         researchedAt = try c.decodeIfPresent([String: Date].self, forKey: .researchedAt) ?? [:]
+        openDataSavedSearches = try c.decodeIfPresent([SavedOpenDataQuery].self, forKey: .openDataSavedSearches) ?? []
     }
 
     mutating func record(_ action: LinkAuditEntry.Action, link: PersonLink, reason: String? = nil, source: SourceCitation? = nil) {

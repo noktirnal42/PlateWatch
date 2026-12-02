@@ -237,6 +237,79 @@ def platewatch_sources_list() -> dict:
     return call('sources.list')
 
 
+# OpenData tools
+@server.tool(annotations=READ)
+def opendata_search(query: str = '', domain: str | None = None, record_type: str | None = None,
+                   limit: int = 50, offset: int = 0) -> dict:
+    """Search the Socrata Discovery catalogue for open datasets.
+    - query: full-text search across name, description, tags
+    - domain: limit to specific Socrata domain (e.g., 'data.seattle.gov')
+    - record_type: filter by RecordType (e.g., 'cad', 'fleet_inventory', 'roster')
+    - limit/offset: pagination (max 200 per call)
+    Returns datasets with 4x4 ID, domain, name, description, columns, row count, updated, license, and classified record type.
+    """
+    args: dict = {'limit': min(limit, 200), 'offset': max(offset, 0)}
+    if query: args['query'] = query
+    if domain: args['domain'] = domain
+    if record_type: args['record_type'] = record_type
+    return call('opendata.search', **args)
+
+
+@server.tool(annotations=READ)
+def opendata_dataset(domain: str, dataset_id: str) -> dict:
+    """Get dataset metadata by domain and 4x4 ID (e.g., 'data.seattle.gov', 'abcd-1234').
+    Returns full dataset info including all column names.
+    """
+    return call('opendata.dataset', domain=domain, id=dataset_id)
+
+
+@server.tool(annotations=READ)
+def opendata_rows(domain: str, dataset_id: str, record_type: str,
+                 select: list[str] | None = None, where: str | None = None,
+                 order_by: str | None = None, limit: int = 100, offset: int = 0,
+                 full_text: str | None = None) -> dict:
+    """Fetch rows from a dataset with validated SoQL parameters.
+    - domain, dataset_id: from opendata_search or opendata_dataset
+    - record_type: RecordType for allowlist filtering (e.g., 'cad', 'fleet_inventory')
+    - select: column names to request (nil = all, then filtered by allowlist)
+    - where: SoQL WHERE clause (validated, no subqueries)
+    - order_by: column name with optional ' ASC'/' DESC'
+    - limit: 1..1000 (default 100)
+    - offset: >= 0
+    - full_text: full-text search ($q parameter)
+    Returns allowlisted rows with citations. Enforces 1 req/sec per host.
+    """
+    args: dict = {
+        'domain': domain, 'dataset_id': dataset_id, 'record_type': record_type,
+        'limit': min(max(limit, 1), 1000), 'offset': max(offset, 0)
+    }
+    if select: args['select'] = select
+    if where: args['where'] = where
+    if order_by: args['order_by'] = order_by
+    if full_text: args['full_text'] = full_text
+    return call('opendata.rows', **args)
+
+
+@server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+def opendata_attach_pending(domain: str, dataset_id: str, record_type: str,
+                           row_ids: list[str], target_type: Literal['agency','official','unit','case'],
+                           target_id: str, note: str | None = None) -> dict:
+    """Attach selected dataset rows as pending Inbox items (human review required).
+    - row_ids: list of Socrata :id values from opendata_rows
+    - target_type: 'agency' (PlateKit Agency UUID), 'official' (OfficialProfile UUID),
+                   'unit' (unitNumber|agencyKey), 'case' (IncidentRecord UUID)
+    - target_id: UUID for agency/official/case, or 'unitNumber|agencyKey' for unit
+    - note: operator's note why this is relevant
+    Creates pending candidates in the Inbox; no acceptance or publication.
+    """
+    args: dict = {
+        'domain': domain, 'dataset_id': dataset_id, 'record_type': record_type,
+        'row_ids': row_ids, 'target_type': target_type, 'target_id': target_id
+    }
+    if note: args['note'] = note
+    return call('opendata.attach_pending', **args)
+
+
 @server.resource('platewatch://capabilities')
 def capabilities() -> str:
     return json.dumps({'transport': 'stdio MCP -> authenticated loopback Hub commands',
