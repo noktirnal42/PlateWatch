@@ -4,6 +4,23 @@ import PlateKit
 /// Network seam so the court clients are testable without a network and so apps choose the session (and its policy).
 public protocol HTTPFetching: Sendable {
     func fetch(_ request: URLRequest) async throws -> (data: Data, status: Int)
+    /// Same request, also returning response headers (lower-cased names). Default: no headers.
+    func fetchResponse(_ request: URLRequest) async throws -> HTTPFetchResponse
+}
+
+public struct HTTPFetchResponse: Sendable {
+    public var data: Data
+    public var status: Int
+    /// Header names are lower-cased.
+    public var headers: [String: String]
+    public init(data: Data, status: Int, headers: [String: String] = [:]) { self.data = data; self.status = status; self.headers = headers }
+}
+
+public extension HTTPFetching {
+    func fetchResponse(_ request: URLRequest) async throws -> HTTPFetchResponse {
+        let (data, status) = try await fetch(request)
+        return HTTPFetchResponse(data: data, status: status)
+    }
 }
 
 public struct URLSessionFetcher: HTTPFetching {
@@ -12,6 +29,13 @@ public struct URLSessionFetcher: HTTPFetching {
     public func fetch(_ request: URLRequest) async throws -> (data: Data, status: Int) {
         let (data, response) = try await session.data(for: request)
         return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+    public func fetchResponse(_ request: URLRequest) async throws -> HTTPFetchResponse {
+        let (data, response) = try await session.data(for: request)
+        let http = response as? HTTPURLResponse
+        var headers: [String: String] = [:]
+        for (k, v) in http?.allHeaderFields ?? [:] { if let k = k as? String, let v = v as? String { headers[k.lowercased()] = v } }
+        return HTTPFetchResponse(data: data, status: http?.statusCode ?? 0, headers: headers)
     }
 }
 
@@ -55,8 +79,8 @@ public struct CourtDocket: Sendable, Hashable, Codable {
 /// test when an operator wants to verify the current service contract.
 public struct CourtListenerClient: Sendable {
     public static let searchURL = URL(string: "https://www.courtlistener.com/api/rest/v4/search/")!
-    private let fetcher: HTTPFetching
-    private let token: String?
+    let fetcher: HTTPFetching
+    let token: String?
 
     public init(fetcher: HTTPFetching = URLSessionFetcher(), token: String? = nil) {
         self.fetcher = fetcher; self.token = token

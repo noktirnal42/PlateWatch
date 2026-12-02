@@ -117,6 +117,7 @@ struct RecordsFeedsView: View {
                         Text("\(s.publisher) · \(s.group)").font(.caption).foregroundStyle(.secondary)
                         Text(s.about).font(.caption)
                         Text("Checked \(s.lastChecked)").font(.caption2).foregroundStyle(.secondary)
+                        Text(s.usage).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Button(following ? "Following" : "Follow") {
@@ -159,7 +160,17 @@ struct RecordsFeedsView: View {
                 Text(sub.title).lineLimit(1)
                 if workspace.refreshingFeeds.contains(sub.id) { ProgressView().controlSize(.mini) }
             }
-            if let err = sub.lastError { Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2) }
+            if let err = sub.lastError {
+                Text(err).font(.caption2).foregroundStyle(.red).lineLimit(2)
+                HStack(spacing: 6) {
+                    if let retry = sub.nextRetryAt {
+                        Text("Retrying \(retry, format: .relative(presentation: .named))").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Button("Retry now") { Task { await workspace.refreshFeed(sub.id) } }
+                        .buttonStyle(.link).font(.caption2)
+                        .accessibilityLabel("Retry \(sub.title) now")
+                }
+            }
             else if let at = sub.lastFetchedAt { Text("Updated \(at, format: .relative(presentation: .named))").font(.caption2).foregroundStyle(.secondary) }
         }
         .badge(library.unreadCount(for: sub.id))

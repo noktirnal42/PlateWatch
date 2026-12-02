@@ -1,3 +1,4 @@
+import AccountabilityKit
 import CaptureKit
 import FeedIngest
 import Network
@@ -106,6 +107,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
         startPresence()
         #if DEBUG
         if CommandLine.arguments.contains("-PWImportAustin") { Task { await importAustinCameras() } }
+        HubAgentEvalRunner.runIfRequested()
         if let index = CommandLine.arguments.firstIndex(of: "-PWImportCatalogues"),
            CommandLine.arguments.indices.contains(index + 1) {
             let keys = Set(CommandLine.arguments[index + 1].split(separator: ",").map(String.init))
@@ -199,6 +201,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
         var request = URLRequest(url: components.url!)
         request.setValue(FeedRunner.userAgent, forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 60
+        request = SocrataAppToken.apply(SourceCredentials.socrataToken, to: request)
         do {
             let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }

@@ -202,8 +202,9 @@ Native testing uncovered that the released type model is tensor-input while
 the old stage assumed Vision image input. The Hub adapter now implements the
 published ViT preprocessing and normalizes the artifact's logits before the
 unchanged acceptance threshold. The real smoke photo produces weak scores and
-abstains; accepted-type quality remains unproven. This does not silently fix
-the shared/iOS consumer or the historical registry input description.
+abstains; accepted-type quality remains unproven. (Updated 2026-12-01: the shared
+`VehicleTypeClassifierStage` now owns this tensor contract and the bundled
+registry states it; see [NEXT-STEPS.md](NEXT-STEPS.md) §13.)
 
 Hub: 80 tests (five opt-in skips), FeedIngest: 171 (four skips), zero failures.
 Full evidence, native opt-in reproduction, scope and next gates:

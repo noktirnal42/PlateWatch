@@ -121,12 +121,16 @@ first.
   operator-side People tab (cited profiles, hidden-until-confirmed unit links, explicit record attachment) built; opt-in
   second-person moderation is enforced for both HTML and API paths. Any publication path remains external/deployment-gated.
   Moderator audit entries carry a non-reversible reviewer fingerprint, and `REQUIRE_SECOND_REVIEW=1` enforces distinct reviewers for approval.
+- 🟡 Review-to-link queue (2026-12-01): deduplicated proposals, retained rejections, revoke, conflict flags, capped-confidence research intake; agent proposals via MCP, decision audit trail and cited-source watcher added (manual run)
+- 🟡 Automated officer research (2026-12-01): court leads, findings (Wikipedia/GDELT/feeds/Brave), case-to-officer files with agencies, RECAP documents, compressed artifact vault — live-tested on one officer; social media bounded + vehicle-level watching & person↔location join on-device (LEGAL-ETHICS 2026-12-01 (2))
+- ✅ Vehicle-level unit watching + person↔location join (2026-12-01, owner reversal; on-device only; `UnitWatch`, `UnitSighting`, `PersonSighting`, `UnitSafetyHold`; `UnitRecordsIndex` location firewall removed; Hub → Unit watch; optional local alert)
+- ✅ Officer file export/import (2026-12-01: single compressed integrity-checked `.pwzofficer` archive — profile JSON, findings, artifacts, vault `.pwz`; byte-identical re-import; `OfficerFileArchive`) + website snapshot capture (`WKWebView.createPDF` of a confirmed finding into the vault; `OfficialArtifact.Kind.snapshot`)
 - ✅ FOIA request tracker (Hub: Requests tab — due dates, appeal text, cited releases)
 - 🟡 Aggregation of existing public-interest publishers (cite-first, no
   re-hosting without attribution) — Hub Records → Feeds RSS/Atom reader built (2026-10-18): https-only
   subscriptions, groups, timed auto-refresh, OPML, a six-feed verified suggestion list, and save-for-review as a
   pending cited candidate. Still open: Brady/decertification/court-publisher feed coverage beyond the starter list
-  and per-publisher licence notes.
+  and per-publisher licence notes (the suggested-feeds sheet now states what is kept locally and defers to each publisher's terms; individual licences are not yet researched).
 - ✅ FOIA request generator (`FleetImporters`, M3) — foundation for records
   requests that feed this program
 

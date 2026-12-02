@@ -312,3 +312,32 @@ The [USA feed audit](research/USA-FEEDS-2026-10-14.md) covers the requested AZ/N
 ## 12. Hub feeds — owner requests 2026-10-19
 - **Feed list labels and filters (built 2026-10-19):** each camera shows its nearest Census place ("Spokane, WA", `FeedPlaceIndex`, cited to the Census Gazetteer) plus provider attribution and host, because one provider host (e.g. tripcheck.com) serves cameras in several states. New State, Terms and Media filters and City/Source sort keys. The label is a nearest-place label, not a jurisdiction boundary.
 - **Camera map tab (future, owner idea):** a Hub sidebar tab with every catalogue camera on a map (MapKit, clustering), click a pin to open it in Live (`HubController.openFeedInLive`, same terms/block gates as the list: unconfirmed or blocked cameras show a pin but no Open in Live). Reuses the geohash centre already stored per camera; no new data and nothing leaves the Mac. Not started. **Update 2026-10-21: built** — see [TRAFFICVIEW-LESSONS-2026-10-21.md](TRAFFICVIEW-LESSONS-2026-10-21.md) (Map pane, Show on map, moving video and TrafficView-style boxes in Live).
+
+
+## 13. Release integrity (2026-12-01)
+- `scripts/check_registry.py` validates `models/registry.json` (unique names, https URLs, 64-hex SHA-256, licence, version, task,
+  input description, no placeholders); with `--release models-v0.1.0` it also compares each pinned SHA with the digest GitHub
+  reports for the published asset. CI's `model-pipeline` job runs it plus `scripts/tests`. Checked 2026-12-01: all six entries match
+  the published assets (the type-model mismatch from 2026-10-23 was fixed in `e7bd62a`).
+- Re-uploading an asset changes its hash (`aa` is not byte-reproducible): update the registry in the same change and re-run the check.
+- **Done 2026-12-01:** the shared `VehicleTypeClassifierStage` (VehicleML) now handles both model contracts — Vision image input and the
+  released tensor model (`pixel_values`, float32 NCHW `[1,3,224,224]`, ViT rescale `1/255` with mean/std `0.5`, logits softmaxed before the
+  unchanged 0.45 threshold, released classes mapped by `releasedBodyType`). The Hub adapter now delegates to that shared implementation
+  instead of keeping a second copy of the tensor maths, and the bundled registry's `vehicle-type-classification` entry states the tensor
+  contract. 57 VehicleML tests pass (two opt-in skips); the opt-in native test ran the released artifact (ten finite logits) through the
+  shared stage. Body types remain display-only and never become fleet evidence.
+- **CI 2026-12-01 — `ios-review`:** the red job (run 40974929193) was **not** the simulator CoreData sandbox noise; those lines are
+  CoreData recovery that succeeded. The real failure was `apps/ios/UITests/ReviewFlowTests.swift` → `testDarkLargeTypeWatchlist`: a
+  single `app.swipeUp()` was not enough to make `fleet-plate-input` hittable in the large-text layout, and Apple's first-use keyboard
+  coachmark can swallow that swipe. The test now dismisses the coachmark and scrolls in a bounded loop before asserting hittability
+  (the same pattern already used for `fleet-attestation`); the local iPhone 17 Pro Max / iOS 26.5 suite passes. Job logs are not
+  downloadable with this repository's public API access (403, admin rights required), so the diagnosis used the downloaded job log plus a
+  local reproduction.
+- **CI 2026-12-01 — experimental Android job:** it failed inside `android-actions/setup-android@v3`. The action's default package list
+  still requests the legacy `tools` package, which Google removed from the SDK repository, so `sdkmanager` exits 1 with
+  `Failed to find package 'tools'`. The job now installs `platform-tools` only, and Gradle was raised to 8.13 because AGP 8.11 requires
+  Gradle 8.13+ (the job pinned 8.10.2, which cannot run this build). Verified locally with the same command-line tools 16.0:
+  `sdkmanager tools` fails with exit 1, and `gradle assembleDebug` (Gradle 8.13, JDK 17) builds the debug APK. The job stays
+  experimental and `continue-on-error`; it still needs one green runner run to be confirmed on GitHub.
+- CI: the Windows Python tests (POSIX permission tests, now skipped on Windows) were also red on 2026-10-29 and remain unrelated to
+  these two jobs.

@@ -94,7 +94,7 @@ public struct IncidentRecord: Sendable, Identifiable, Hashable, Codable {
     public var citations: [SourceCitation]
 
     public enum Kind: String, Sendable, Codable, CaseIterable {
-        case bradyList, decertification, lawsuit, news, officialReport
+        case bradyList, decertification, lawsuit, news, officialReport, openData
     }
 
     public enum CreationError: Error, Equatable {

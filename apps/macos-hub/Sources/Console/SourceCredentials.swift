@@ -17,7 +17,24 @@ enum SourceCredentials {
         let note: String
     }
 
+    /// Optional Socrata / Tyler Data & Insights app token. Not a login: it only lets Socrata throttle this app separately.
+    /// Every Socrata import works without it; see `SocrataAppToken` for where it may be sent.
+    static let socrataID = "socrata"
+    static var socrataToken: String? { key(for: socrataID) }
+
     static let providers: [Provider] = [
+        Provider(id: "searxng-url", name: "SearXNG local instance (optional, official research)",
+                 signupURL: URL(string: "https://docs.searxng.org/")!,
+                 note: "Optional. Your own local SearXNG meta-search instance (no key, no quota). Only loopback, private-network and .local addresses are accepted. Must have JSON output enabled (search.formats: [html, json])."),
+        Provider(id: "tavily", name: "Tavily Search (optional, official research)",
+                 signupURL: URL(string: "https://app.tavily.com/")!,
+                 note: "Optional. Free plan: 1,000 credits/month, no card. Lets automatic official research include general web results via Tavily. Only the official's entered name and role are sent."),
+        Provider(id: "brave-search", name: "Brave Search (optional, official research)",
+                 signupURL: URL(string: "https://brave.com/search/api/")!,
+                 note: "Optional. Lets automatic official research include general web results. Only the official's entered name and role are sent. Without it, research uses courts, Wikipedia, GDELT news and your followed feeds."),
+        Provider(id: socrataID, name: "Socrata open-data portals (optional app token)",
+                 signupURL: URL(string: "https://support.socrata.com/hc/en-us/articles/210138558-Generating-App-Tokens-and-API-Keys")!,
+                 note: "Optional. Raises the request allowance for roster and camera-catalogue imports from Socrata portals (e.g. Austin, Seattle, NYC). Sent only to https /resource and /api endpoints. Imports work without it; add it if you see 429 throttling."),
         Provider(id: "az511", name: "Arizona 511",
                  signupURL: URL(string: "https://www.az511.gov/developers/doc")!,
                  note: "Statewide camera catalogue + snapshots; 10 calls / 60 s"),

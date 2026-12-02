@@ -144,11 +144,13 @@ public struct RosterFetcher: Sendable {
 
     private let fetcher: HTTPFetching
     private let pause: @Sendable () async -> Void
+    private let appToken: String?
 
     /// `pause` runs between pages (default half a second) so a 55,000-row list is ~11 gentle requests.
-    public init(fetcher: HTTPFetching = URLSessionFetcher(),
+    /// `appToken` is an optional Socrata app token (see `SocrataAppToken`); without it requests are anonymous.
+    public init(fetcher: HTTPFetching = URLSessionFetcher(), appToken: String? = nil,
                 pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(nanoseconds: 500_000_000) }) {
-        self.fetcher = fetcher; self.pause = pause
+        self.fetcher = fetcher; self.pause = pause; self.appToken = appToken
     }
 
     func request(_ source: RosterSource, select: String, whereClause: String, order: String? = nil,
@@ -162,7 +164,7 @@ public struct RosterFetcher: Sendable {
         var req = URLRequest(url: comps.url!)
         req.setValue("PlateWatch roster import (open-source accountability tool)", forHTTPHeaderField: "User-Agent")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        return req
+        return SocrataAppToken.apply(appToken, to: req)
     }
 
     private func rows(_ request: URLRequest) async throws -> [[String: String]] {

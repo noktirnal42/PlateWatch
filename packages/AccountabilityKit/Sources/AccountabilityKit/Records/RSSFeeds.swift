@@ -12,9 +12,38 @@ public struct RSSSubscription: Sendable, Codable, Identifiable, Hashable {
     public var lastError: String?
     /// Optional free-form tag, e.g. "FOIA releases", "Courts".
     public var group: String
+    /// HTTP validators from the last successful fetch, sent back as `If-None-Match` / `If-Modified-Since` so an unchanged
+    /// feed costs the publisher almost nothing.
+    public var etag: String?
+    public var lastModified: String?
+    /// Consecutive failed refreshes and when the next automatic attempt is allowed (exponential backoff).
+    public var consecutiveFailures: Int
+    public var nextRetryAt: Date?
 
     public init(id: UUID = UUID(), title: String, url: URL, addedAt: Date = Date(), group: String = "") {
         self.id = id; self.title = title; self.url = url; self.addedAt = addedAt; self.group = group
+        self.consecutiveFailures = 0
+    }
+
+    // Subscriptions saved before validators/backoff existed decode with the new fields empty.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        url = try c.decode(URL.self, forKey: .url)
+        addedAt = try c.decode(Date.self, forKey: .addedAt)
+        lastFetchedAt = try c.decodeIfPresent(Date.self, forKey: .lastFetchedAt)
+        lastError = try c.decodeIfPresent(String.self, forKey: .lastError)
+        group = try c.decodeIfPresent(String.self, forKey: .group) ?? ""
+        etag = try c.decodeIfPresent(String.self, forKey: .etag)
+        lastModified = try c.decodeIfPresent(String.self, forKey: .lastModified)
+        consecutiveFailures = try c.decodeIfPresent(Int.self, forKey: .consecutiveFailures) ?? 0
+        nextRetryAt = try c.decodeIfPresent(Date.self, forKey: .nextRetryAt)
+    }
+
+    /// 15 minutes after the first failure, doubling, capped at 6 hours.
+    public static func backoff(afterFailures n: Int) -> TimeInterval {
+        min(15 * 60 * pow(2, Double(max(n, 1) - 1)), 6 * 3600)
     }
 }
 
@@ -59,11 +88,18 @@ public enum RSSParser {
     public static func parse(_ data: Data) throws -> ParsedFeed {
         guard data.count <= maxBytes else { throw RSSParseError.tooLarge }
         let delegate = Delegate()
-        let parser = XMLParser(data: data)
+        let parser = XMLParser(data: trimLeadingJunk(data))
         parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         guard parser.parse() || !delegate.entries.isEmpty, delegate.sawFeedRoot else { throw RSSParseError.notAFeed }
         return ParsedFeed(title: clean(delegate.feedTitle), entries: Array(delegate.entries.prefix(maxEntries)))
+    }
+
+    /// Some publishers emit blank lines (or a byte-order mark) before `<?xml`, which is invalid XML and makes libxml reject the
+    /// whole document (the ACLU feed did this in 2026). Drop anything before the first `<`.
+    static func trimLeadingJunk(_ data: Data) -> Data {
+        guard let first = data.firstIndex(of: UInt8(ascii: "<")), first != data.startIndex else { return data }
+        return data.subdata(in: first..<data.endIndex)
     }
 
     // MARK: text helpers
@@ -246,6 +282,8 @@ public struct RSSLibrary: Sendable, Codable, Equatable {
         guard let si = subscriptions.firstIndex(where: { $0.id == feedID }) else { return 0 }
         subscriptions[si].lastFetchedAt = now
         subscriptions[si].lastError = nil
+        subscriptions[si].consecutiveFailures = 0
+        subscriptions[si].nextRetryAt = nil
         if subscriptions[si].title == subscriptions[si].url.host, !parsed.title.isEmpty { subscriptions[si].title = parsed.title }
         var known = Set(items.filter { $0.feedID == feedID }.map(\.id))
         var added = 0
@@ -260,8 +298,32 @@ public struct RSSLibrary: Sendable, Codable, Equatable {
         return added
     }
 
-    public mutating func recordFailure(_ message: String, for feedID: UUID) {
-        if let i = subscriptions.firstIndex(where: { $0.id == feedID }) { subscriptions[i].lastError = message }
+    public mutating func recordFailure(_ message: String, for feedID: UUID, at now: Date = Date()) {
+        guard let i = subscriptions.firstIndex(where: { $0.id == feedID }) else { return }
+        subscriptions[i].lastError = message
+        subscriptions[i].consecutiveFailures += 1
+        subscriptions[i].nextRetryAt = now.addingTimeInterval(RSSSubscription.backoff(afterFailures: subscriptions[i].consecutiveFailures))
+    }
+
+    /// The publisher answered 304: nothing new, and the feed is healthy.
+    public mutating func recordNotModified(for feedID: UUID, at now: Date = Date()) {
+        guard let i = subscriptions.firstIndex(where: { $0.id == feedID }) else { return }
+        subscriptions[i].lastFetchedAt = now
+        subscriptions[i].lastError = nil
+        subscriptions[i].consecutiveFailures = 0
+        subscriptions[i].nextRetryAt = nil
+    }
+
+    public mutating func storeValidators(etag: String?, lastModified: String?, for feedID: UUID) {
+        guard let i = subscriptions.firstIndex(where: { $0.id == feedID }) else { return }
+        subscriptions[i].etag = etag
+        subscriptions[i].lastModified = lastModified
+    }
+
+    /// Automatic refreshes skip a feed that is backing off after failures; a manual refresh always goes through.
+    public func isDueForAutomaticRefresh(_ feedID: UUID, now: Date = Date()) -> Bool {
+        guard let sub = subscriptions.first(where: { $0.id == feedID }) else { return false }
+        return sub.nextRetryAt.map { $0 <= now } ?? true
     }
 
     private mutating func trim(_ feedID: UUID) {
@@ -369,6 +431,23 @@ public struct RSSFetcher: Sendable {
         guard status == 200 else { throw FetchError.http(status) }
         return try RSSParser.parse(data)
     }
+
+    public enum Result: Sendable {
+        case notModified
+        case updated(ParsedFeed, etag: String?, lastModified: String?)
+    }
+
+    /// Conditional GET: sends the stored validators and treats 304 as "nothing new".
+    public func fetchIfChanged(_ url: URL, etag: String?, lastModified: String?) async throws -> Result {
+        guard url.scheme?.lowercased() == "https" else { throw FetchError.insecure }
+        var req = request(url)
+        if let etag, !etag.isEmpty { req.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        if let lastModified, !lastModified.isEmpty { req.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since") }
+        let response = try await fetcher.fetchResponse(req)
+        if response.status == 304 { return .notModified }
+        guard response.status == 200 else { throw FetchError.http(response.status) }
+        return .updated(try RSSParser.parse(response.data), etag: response.headers["etag"], lastModified: response.headers["last-modified"])
+    }
 }
 
 /// Starting points for the "aggregate existing public-interest publishers" programme (ROADMAP M7): cite-first, no
@@ -383,6 +462,10 @@ public struct RSSSuggestion: Sendable, Identifiable, Hashable {
     public let group: String
     public let about: String
     public let lastChecked: String
+    /// What PlateWatch does with this publisher's text, in plain words. Not a licence grant: reuse of the publisher's own
+    /// text is governed by its terms.
+    public var usage: String { RSSSuggestion.localCopyNote }
+    public static let localCopyNote = "Kept on this Mac: headline, link and a summary of at most \(RSSItem.maxSummary) characters, with the publisher named. Articles are never re-hosted or republished; check the publisher's terms before reusing its text."
 
     public static let catalogue: [RSSSuggestion] = [
         .init(title: "The Marshall Project — recent", publisher: "The Marshall Project", url: URL(string: "https://www.themarshallproject.org/rss/recent.rss")!,
