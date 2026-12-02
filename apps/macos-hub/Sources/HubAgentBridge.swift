@@ -288,10 +288,18 @@ final class HubAgentBridge {
             }
             return ["total": rows.count, "items": rows.dropFirst(offset).prefix(limit).map { row -> [String: Any] in
                 let dto = try? JSONDecoder.withISODates.decode(SightingSubmissionDTO.self, from: row.payloadJSON)
-                return ["id": row.idempotencyKey, "created_at": ISO8601DateFormatter().string(from: row.createdAt),
+                var item: [String: Any] = ["id": row.idempotencyKey, "created_at": ISO8601DateFormatter().string(from: row.createdAt),
                         "agency": dto?.markings?.agencyText ?? dto?.identity?.agency?.agencyKey ?? "unresolved",
                         "unit": dto?.markings?.unitNumber ?? "", "fleet_confidence": dto?.fleetConfidence ?? 0,
                         "has_evidence": dto.flatMap { EvidenceArchive.current.resolve(base64: $0.cropJPEGBase64, hash: $0.cropHashSHA256) } != nil, "retries": row.retryCount, "last_error": row.lastError ?? ""]
+                if let source = dto?.captureSource {
+                    item["capture_source"] = ["id": source.id?.uuidString ?? "", "name": source.name,
+                                               "url": source.url?.absoluteString ?? "", "kind": source.kind,
+                                               "state": source.state ?? ""]
+                } else {
+                    item["capture_source"] = NSNull()
+                }
+                return item
             }]
         case "records.list":
             let ledger = RecordsWorkspace.shared.ledger

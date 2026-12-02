@@ -46,6 +46,7 @@ struct SightingSubmissionDTO: Content {
     var exactLongitude: Double?
     var headingDegrees: Float?
     var roadClass: String?
+    var captureSource: CaptureSourceDTO?
     var cropHashSHA256: String?
     var cropJPEGBase64: String?
     var deviceIDHash: String
@@ -59,6 +60,23 @@ struct SightingSubmissionDTO: Content {
     /// Mirrors PlateKit's `VehicleIdentity` — only the fields the server indexes; the rest of the
     /// client's JSON is ignored on decode.
     var identity: IdentityDTO?
+}
+
+struct CaptureSourceDTO: Content {
+    var id: UUID?
+    var name: String
+    var url: String?
+    var kind: String
+    var state: String?
+    var citation: SourceCitationDTO?
+}
+
+struct SourceCitationDTO: Content {
+    var sourceType: String
+    var url: String?
+    var retrievedAt: Date
+    var excerptHashSHA256: String?
+    var submittedByDeviceHash: String?
 }
 
 struct IdentityDTO: Content {

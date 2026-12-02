@@ -14,6 +14,8 @@ protocol ReviewHubProviding {
     func recoverDeliveredReceipts() async
     func sendCloudKitHistoryToModeration() async
     func publishCloudKitHistory() async
+    @discardableResult
+    func openCaptureSource(_ source: CaptureSourceDTO) -> Bool
 }
 
 struct ReviewPane: View {
@@ -41,6 +43,7 @@ struct ReviewPane: View {
         let unit: String
         let agency: String
         let agencyKey: String?
+        let source: CaptureSourceDTO?
         let confidence: Double
         let retries: Int
         let error: String
@@ -55,6 +58,7 @@ struct ReviewPane: View {
                        area: dto?.geohash6 ?? "?", unit: dto?.markings?.unitNumber ?? "—",
                        agency: dto?.markings?.agencyText ?? dto?.identity?.agency?.agencyKey ?? "unresolved",
                        agencyKey: dto?.identity?.agency?.agencyKey,
+                       source: dto?.captureSource,
                        confidence: dto?.fleetConfidence ?? 0, retries: r.retryCount, error: r.lastError ?? "",
                        confirmed: dto?.userConfirmed == true,
                        thumbnail: dto.flatMap { EvidenceArchive.current.resolve(base64: $0.cropJPEGBase64, hash: $0.cropHashSHA256) }.flatMap(NSImage.init(data:)))
@@ -154,6 +158,20 @@ struct ReviewPane: View {
                 }.width(110)
                 TableColumn("Agency") { Text($0.agency).lineLimit(2).help($0.agency) }.width(min: 110, ideal: 170, max: 280)
                 TableColumn("Unit") { Text($0.unit).help($0.unit) }.width(64)
+            TableColumn("Camera") { row in
+                if let source = row.source {
+                    HStack(spacing: 5) {
+                        Button("Open Live") {
+                            if !hub!.openCaptureSource(source) { discardError = "Camera is no longer in the confirmed feed catalogue." }
+                        }
+                        .buttonStyle(.link)
+                        .disabled(hub == nil || source.id == nil)
+                        Text(source.name).lineLimit(1).help(source.url?.absoluteString ?? source.name)
+                    }
+                } else {
+                    Text("Not recorded").foregroundStyle(.secondary)
+                }
+            }.width(min: 130, ideal: 220, max: 340)
                 TableColumn("Area") { Text($0.area).monospaced() }.width(65)
                 TableColumn("Fleet") { Text($0.confidence, format: .percent.precision(.fractionLength(0))) }.width(55)
                 TableColumn("Review") { row in

@@ -156,7 +156,10 @@ final class DTOTests: XCTestCase {
             plate: PlateDTO(text: "1ABC234", issuingRegion: "US-CA", confidence: 0.88),
             vehicle: VehicleObservationDTO(vehicleClass: "patrol", classConfidence: 0.77,
                                            attributes: .init(hasLightBar: true)),
-            markings: FleetMarkingsDTO(agencyText: "LAPD", unitNumber: "88234")
+            markings: FleetMarkingsDTO(agencyText: "LAPD", unitNumber: "88234"),
+            captureSource: CaptureSourceDTO(id: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"),
+                                            name: "Test camera", url: URL(string: "https://example.gov/camera.m3u8"),
+                                            kind: "hls", state: "CA")
         )
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
@@ -164,6 +167,9 @@ final class DTOTests: XCTestCase {
         XCTAssertEqual(back.plate?.text, "1ABC234")
         XCTAssertEqual(back.vehicle.attributes?.hasLightBar, true)
         XCTAssertEqual(back.markings?.unitNumber, "88234")
+        XCTAssertEqual(back.captureSource?.name, "Test camera")
+        XCTAssertEqual(back.captureSource?.url?.absoluteString, "https://example.gov/camera.m3u8")
+        XCTAssertEqual(back.captureSource?.kind, "hls")
     }
 }
 
