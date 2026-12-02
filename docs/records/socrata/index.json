@@ -1,0 +1,1144 @@
+{
+ "schema": "platewatch.socrata-catalog.v1",
+ "generated_at": "2026-12-02T01:26:58Z",
+ "source": "Socrata (Tyler Data and Insights) Discovery API",
+ "us_catalog": "https://api.us.socrata.com/api/catalog/v1",
+ "eu_catalog": "https://api.eu.socrata.com/api/catalog/v1",
+ "cells_used": [
+  "us"
+ ],
+ "record_types": [
+  {
+   "key": "cad_calls_911",
+   "title": "911/CAD calls for service and incident reports"
+  },
+  {
+   "key": "arrests_bookings",
+   "title": "Arrests and bookings"
+  },
+  {
+   "key": "use_of_force",
+   "title": "Use of force"
+  },
+  {
+   "key": "traffic_stops",
+   "title": "Traffic and pedestrian stops"
+  },
+  {
+   "key": "officer_involved_shootings",
+   "title": "Officer-involved shootings"
+  },
+  {
+   "key": "citizen_complaints",
+   "title": "Citizen complaints and internal affairs"
+  },
+  {
+   "key": "training_certifications",
+   "title": "Training and certifications"
+  },
+  {
+   "key": "alpr_surveillance",
+   "title": "ALPR and surveillance technology inventories"
+  },
+  {
+   "key": "body_camera",
+   "title": "Body and dash camera inventories"
+  },
+  {
+   "key": "jail_population",
+   "title": "Jail population"
+  },
+  {
+   "key": "crime_stats",
+   "title": "Crime statistics"
+  },
+  {
+   "key": "tows_impounds",
+   "title": "Tows and impounds"
+  },
+  {
+   "key": "fire_ems",
+   "title": "Fire and EMS incidents"
+  },
+  {
+   "key": "employee_roster",
+   "title": "Employee rosters"
+  },
+  {
+   "key": "payroll",
+   "title": "Payroll and compensation"
+  },
+  {
+   "key": "overtime",
+   "title": "Overtime"
+  },
+  {
+   "key": "positions_orgchart",
+   "title": "Positions and org charts"
+  },
+  {
+   "key": "pensions",
+   "title": "Pensions"
+  },
+  {
+   "key": "discipline",
+   "title": "Employee discipline"
+  },
+  {
+   "key": "financial_disclosure",
+   "title": "Financial disclosures and ethics filings"
+  },
+  {
+   "key": "workforce_diversity",
+   "title": "Workforce diversity"
+  },
+  {
+   "key": "checkbook_vendor",
+   "title": "Checkbook and vendor payments"
+  },
+  {
+   "key": "contracts_procurement",
+   "title": "Contracts and procurement"
+  },
+  {
+   "key": "purchase_orders",
+   "title": "Purchase orders"
+  },
+  {
+   "key": "budgets",
+   "title": "Budgets"
+  },
+  {
+   "key": "grants",
+   "title": "Grants"
+  },
+  {
+   "key": "lawsuits_claims",
+   "title": "Lawsuits, claims and settlements"
+  },
+  {
+   "key": "surplus_auctions",
+   "title": "Surplus and auctions"
+  },
+  {
+   "key": "lobbyists_campaign_finance",
+   "title": "Lobbyists and campaign finance"
+  },
+  {
+   "key": "vehicle_inventory",
+   "title": "Government vehicle inventory"
+  },
+  {
+   "key": "fuel",
+   "title": "Fuel transactions"
+  },
+  {
+   "key": "fleet_maintenance",
+   "title": "Fleet maintenance"
+  },
+  {
+   "key": "avl_gps",
+   "title": "AVL/GPS vehicle location feeds"
+  },
+  {
+   "key": "equipment_registry",
+   "title": "Equipment and asset registries"
+  },
+  {
+   "key": "parking_citations",
+   "title": "Parking citations"
+  },
+  {
+   "key": "traffic_cameras",
+   "title": "Traffic camera catalogues"
+  },
+  {
+   "key": "traffic_crashes",
+   "title": "Traffic crashes"
+  },
+  {
+   "key": "redlight_speed_citations",
+   "title": "Red-light and speed camera citations"
+  },
+  {
+   "key": "street_maintenance",
+   "title": "Street maintenance"
+  },
+  {
+   "key": "meetings_minutes",
+   "title": "Meeting agendas and minutes"
+  },
+  {
+   "key": "foia_logs",
+   "title": "Public records (FOIA) request logs"
+  },
+  {
+   "key": "building_permits",
+   "title": "Building permits and code enforcement"
+  },
+  {
+   "key": "business_licenses",
+   "title": "Business licenses"
+  },
+  {
+   "key": "property_assessments",
+   "title": "Property assessments"
+  },
+  {
+   "key": "health_inspections",
+   "title": "Health inspections"
+  },
+  {
+   "key": "311_requests",
+   "title": "311 requests"
+  },
+  {
+   "key": "court_cases",
+   "title": "Municipal court cases and dockets"
+  },
+  {
+   "key": "elections",
+   "title": "Elections"
+  }
+ ],
+ "stats": {
+  "domains_total": 12,
+  "domains_processed": 12,
+  "total_datasets": 13249,
+  "total_datasets_discovered": 13249,
+  "domains_by_bucket": {
+   "CA": 1,
+   "CO": 1,
+   "IL": 1,
+   "MD": 1,
+   "MI": 1,
+   "NY": 2,
+   "OR": 1,
+   "TX": 1,
+   "WA": 2,
+   "federal": 1
+  },
+  "cells_used": [
+   "us"
+  ],
+  "domain_list_source": {
+   "us": "explicit-list"
+  },
+  "per_record_type": {
+   "cad_calls_911": {
+    "domains_with_match": 4,
+    "datasets_listed": 10
+   },
+   "arrests_bookings": {
+    "domains_with_match": 6,
+    "datasets_listed": 16
+   },
+   "use_of_force": {
+    "domains_with_match": 2,
+    "datasets_listed": 6
+   },
+   "traffic_stops": {
+    "domains_with_match": 2,
+    "datasets_listed": 2
+   },
+   "officer_involved_shootings": {
+    "domains_with_match": 0,
+    "datasets_listed": 0
+   },
+   "citizen_complaints": {
+    "domains_with_match": 7,
+    "datasets_listed": 19
+   },
+   "training_certifications": {
+    "domains_with_match": 9,
+    "datasets_listed": 19
+   },
+   "alpr_surveillance": {
+    "domains_with_match": 4,
+    "datasets_listed": 9
+   },
+   "body_camera": {
+    "domains_with_match": 0,
+    "datasets_listed": 0
+   },
+   "jail_population": {
+    "domains_with_match": 5,
+    "datasets_listed": 8
+   },
+   "crime_stats": {
+    "domains_with_match": 9,
+    "datasets_listed": 27
+   },
+   "tows_impounds": {
+    "domains_with_match": 3,
+    "datasets_listed": 4
+   },
+   "fire_ems": {
+    "domains_with_match": 11,
+    "datasets_listed": 29
+   },
+   "employee_roster": {
+    "domains_with_match": 9,
+    "datasets_listed": 20
+   },
+   "payroll": {
+    "domains_with_match": 11,
+    "datasets_listed": 30
+   },
+   "overtime": {
+    "domains_with_match": 3,
+    "datasets_listed": 5
+   },
+   "positions_orgchart": {
+    "domains_with_match": 7,
+    "datasets_listed": 21
+   },
+   "pensions": {
+    "domains_with_match": 1,
+    "datasets_listed": 3
+   },
+   "discipline": {
+    "domains_with_match": 5,
+    "datasets_listed": 11
+   },
+   "financial_disclosure": {
+    "domains_with_match": 6,
+    "datasets_listed": 14
+   },
+   "workforce_diversity": {
+    "domains_with_match": 11,
+    "datasets_listed": 29
+   },
+   "checkbook_vendor": {
+    "domains_with_match": 12,
+    "datasets_listed": 36
+   },
+   "contracts_procurement": {
+    "domains_with_match": 10,
+    "datasets_listed": 29
+   },
+   "purchase_orders": {
+    "domains_with_match": 1,
+    "datasets_listed": 1
+   },
+   "budgets": {
+    "domains_with_match": 7,
+    "datasets_listed": 18
+   },
+   "grants": {
+    "domains_with_match": 9,
+    "datasets_listed": 21
+   },
+   "lawsuits_claims": {
+    "domains_with_match": 8,
+    "datasets_listed": 20
+   },
+   "surplus_auctions": {
+    "domains_with_match": 6,
+    "datasets_listed": 11
+   },
+   "lobbyists_campaign_finance": {
+    "domains_with_match": 8,
+    "datasets_listed": 22
+   },
+   "vehicle_inventory": {
+    "domains_with_match": 3,
+    "datasets_listed": 8
+   },
+   "fuel": {
+    "domains_with_match": 9,
+    "datasets_listed": 23
+   },
+   "fleet_maintenance": {
+    "domains_with_match": 8,
+    "datasets_listed": 18
+   },
+   "avl_gps": {
+    "domains_with_match": 0,
+    "datasets_listed": 0
+   },
+   "equipment_registry": {
+    "domains_with_match": 6,
+    "datasets_listed": 12
+   },
+   "parking_citations": {
+    "domains_with_match": 4,
+    "datasets_listed": 6
+   },
+   "traffic_cameras": {
+    "domains_with_match": 2,
+    "datasets_listed": 4
+   },
+   "traffic_crashes": {
+    "domains_with_match": 7,
+    "datasets_listed": 17
+   },
+   "redlight_speed_citations": {
+    "domains_with_match": 1,
+    "datasets_listed": 3
+   },
+   "street_maintenance": {
+    "domains_with_match": 4,
+    "datasets_listed": 12
+   },
+   "meetings_minutes": {
+    "domains_with_match": 6,
+    "datasets_listed": 14
+   },
+   "foia_logs": {
+    "domains_with_match": 4,
+    "datasets_listed": 7
+   },
+   "building_permits": {
+    "domains_with_match": 11,
+    "datasets_listed": 31
+   },
+   "business_licenses": {
+    "domains_with_match": 9,
+    "datasets_listed": 24
+   },
+   "property_assessments": {
+    "domains_with_match": 9,
+    "datasets_listed": 23
+   },
+   "health_inspections": {
+    "domains_with_match": 9,
+    "datasets_listed": 19
+   },
+   "311_requests": {
+    "domains_with_match": 3,
+    "datasets_listed": 7
+   },
+   "court_cases": {
+    "domains_with_match": 5,
+    "datasets_listed": 7
+   },
+   "elections": {
+    "domains_with_match": 7,
+    "datasets_listed": 18
+   }
+  }
+ },
+ "jurisdictions": [
+  {
+   "domain": "data.bayareametro.gov",
+   "jurisdiction": "Bay Area Air Quality Management District",
+   "jurisdiction_type": "agency",
+   "state": "CA",
+   "bucket": "CA",
+   "cell": "us",
+   "portal": "https://data.bayareametro.gov",
+   "dataset_count": 1994,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": null,
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": null,
+    "training_certifications": null,
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": null,
+    "tows_impounds": null,
+    "fire_ems": "q9t9-dgfw",
+    "employee_roster": null,
+    "payroll": "ee2m-j5vf",
+    "overtime": null,
+    "positions_orgchart": null,
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": null,
+    "workforce_diversity": "v3bm-hth4",
+    "checkbook_vendor": "hjup-s2in",
+    "contracts_procurement": null,
+    "purchase_orders": null,
+    "budgets": null,
+    "grants": "dh9i-xrxw",
+    "lawsuits_claims": null,
+    "surplus_auctions": null,
+    "lobbyists_campaign_finance": null,
+    "vehicle_inventory": null,
+    "fuel": null,
+    "fleet_maintenance": "g622-xtdm",
+    "avl_gps": null,
+    "equipment_registry": "qp2k-43gv",
+    "parking_citations": null,
+    "traffic_cameras": null,
+    "traffic_crashes": "g4wv-gwue",
+    "redlight_speed_citations": null,
+    "street_maintenance": "ib6k-87ry",
+    "meetings_minutes": "5ut7-4qeg",
+    "foia_logs": null,
+    "building_permits": "k4pk-3iqn",
+    "business_licenses": null,
+    "property_assessments": "uesv-chbp",
+    "health_inspections": null,
+    "311_requests": null,
+    "court_cases": null,
+    "elections": null
+   }
+  },
+  {
+   "domain": "data.colorado.gov",
+   "jurisdiction": "CDPHE - Department of Public Health and Environment",
+   "jurisdiction_type": "agency",
+   "state": "CO",
+   "bucket": "CO",
+   "cell": "us",
+   "portal": "https://data.colorado.gov",
+   "dataset_count": 639,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": "2e5i-5hfy",
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": null,
+    "training_certifications": null,
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": "ya69-n6ta",
+    "tows_impounds": null,
+    "fire_ems": "vhyu-69jb",
+    "employee_roster": "885z-76pr",
+    "payroll": "busm-qa5b",
+    "overtime": null,
+    "positions_orgchart": null,
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": "df5p-p6jt",
+    "workforce_diversity": "rg84-k4d3",
+    "checkbook_vendor": "n55r-9hud",
+    "contracts_procurement": "wwhd-vg25",
+    "purchase_orders": null,
+    "budgets": null,
+    "grants": null,
+    "lawsuits_claims": null,
+    "surplus_auctions": null,
+    "lobbyists_campaign_finance": "whtp-bfpe",
+    "vehicle_inventory": null,
+    "fuel": "qugj-me4q",
+    "fleet_maintenance": "i2eb-gjgu",
+    "avl_gps": null,
+    "equipment_registry": "s7ct-nf65",
+    "parking_citations": null,
+    "traffic_cameras": null,
+    "traffic_crashes": "cpwf-cznk",
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": null,
+    "foia_logs": null,
+    "building_permits": "v4as-sthd",
+    "business_licenses": "s9wt-dsfz",
+    "property_assessments": "kcwc-64uu",
+    "health_inspections": "tuvj-xz3m",
+    "311_requests": null,
+    "court_cases": null,
+    "elections": "spbn-6m22"
+   }
+  },
+  {
+   "domain": "data.cityofchicago.org",
+   "jurisdiction": "City of Chicago",
+   "jurisdiction_type": "city",
+   "state": "IL",
+   "bucket": "IL",
+   "cell": "us",
+   "portal": "https://data.cityofchicago.org",
+   "dataset_count": 928,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": "dpt3-jri9",
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": "fypr-ksnz",
+    "training_certifications": "u2nq-s7gg",
+    "alpr_surveillance": "3h7q-7mdb",
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": "gumc-mgzr",
+    "tows_impounds": "ygr5-vcbg",
+    "fire_ems": "4c4i-t7dw",
+    "employee_roster": "xzkq-xp2w",
+    "payroll": "dawh-m56b",
+    "overtime": "92xk-4rg9",
+    "positions_orgchart": "g398-fhbm",
+    "pensions": null,
+    "discipline": "nuek-9zzn",
+    "financial_disclosure": "5d79-9xqr",
+    "workforce_diversity": "3qdj-cqb8",
+    "checkbook_vendor": "gxzc-43gg",
+    "contracts_procurement": "rsxa-ify5",
+    "purchase_orders": null,
+    "budgets": "drv3-jzqp",
+    "grants": "iyu8-jkf8",
+    "lawsuits_claims": null,
+    "surplus_auctions": "s9wg-6is6",
+    "lobbyists_campaign_finance": "p9p7-vfqc",
+    "vehicle_inventory": "nd4p-ckx9",
+    "fuel": "f7f2-ggz5",
+    "fleet_maintenance": "sya9-5zxj",
+    "avl_gps": null,
+    "equipment_registry": "mmws-fang",
+    "parking_citations": null,
+    "traffic_cameras": "4i42-qv3h",
+    "traffic_crashes": "gzaz-isa6",
+    "redlight_speed_citations": "hhkd-xvj4",
+    "street_maintenance": "sbt5-2ec8",
+    "meetings_minutes": null,
+    "foia_logs": "7avf-ek45",
+    "building_permits": "ydr8-5enu",
+    "business_licenses": "emvs-38e6",
+    "property_assessments": "wy5s-xrw5",
+    "health_inspections": "4ijn-s7e5",
+    "311_requests": "uxic-zsuj",
+    "court_cases": null,
+    "elections": "nvke-umup"
+   }
+  },
+  {
+   "domain": "opendata.maryland.gov",
+   "jurisdiction": "Department of Housing and Community Development",
+   "jurisdiction_type": "agency",
+   "state": "MD",
+   "bucket": "MD",
+   "cell": "us",
+   "portal": "https://opendata.maryland.gov",
+   "dataset_count": 1520,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": null,
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": "crti-ybyp",
+    "training_certifications": "mks5-i3nm",
+    "alpr_surveillance": "6xrd-g6h3",
+    "body_camera": null,
+    "jail_population": "hy2h-k5f2",
+    "crime_stats": "wkgc-hy7s",
+    "tows_impounds": null,
+    "fire_ems": "46z7-meud",
+    "employee_roster": "mux9-y6mb",
+    "payroll": "cd9a-c5fc",
+    "overtime": null,
+    "positions_orgchart": "bpm6-i7k9",
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": "fi2b-gq4m",
+    "workforce_diversity": "xnfm-sgpt",
+    "checkbook_vendor": "7syw-q4cy",
+    "contracts_procurement": "d7pu-ebad",
+    "purchase_orders": null,
+    "budgets": "yu65-jmmv",
+    "grants": "4jem-ugpy",
+    "lawsuits_claims": null,
+    "surplus_auctions": null,
+    "lobbyists_campaign_finance": "g76a-nfxj",
+    "vehicle_inventory": null,
+    "fuel": "ijv3-u2xg",
+    "fleet_maintenance": "mux9-y6mb",
+    "avl_gps": null,
+    "equipment_registry": null,
+    "parking_citations": null,
+    "traffic_cameras": "hua3-qc8n",
+    "traffic_crashes": null,
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": "3vyp-68sd",
+    "foia_logs": null,
+    "building_permits": "bjy7-trsw",
+    "business_licenses": "hyut-sfvk",
+    "property_assessments": "w8th-47fz",
+    "health_inspections": "bypy-s33w",
+    "311_requests": "gzyq-evhr",
+    "court_cases": null,
+    "elections": "mcyz-p6xd"
+   }
+  },
+  {
+   "domain": "data.michigan.gov",
+   "jurisdiction": "Dept of Natural Resources",
+   "jurisdiction_type": "agency",
+   "state": "MI",
+   "bucket": "MI",
+   "cell": "us",
+   "portal": "https://data.michigan.gov",
+   "dataset_count": 241,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": null,
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": null,
+    "training_certifications": "e7mc-dj4q",
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": null,
+    "tows_impounds": null,
+    "fire_ems": null,
+    "employee_roster": null,
+    "payroll": "t949-u7ed",
+    "overtime": null,
+    "positions_orgchart": null,
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": null,
+    "workforce_diversity": null,
+    "checkbook_vendor": "fbey-tu9a",
+    "contracts_procurement": "jv5q-yp8x",
+    "purchase_orders": null,
+    "budgets": null,
+    "grants": null,
+    "lawsuits_claims": "vsec-rvkn",
+    "surplus_auctions": null,
+    "lobbyists_campaign_finance": null,
+    "vehicle_inventory": null,
+    "fuel": null,
+    "fleet_maintenance": null,
+    "avl_gps": null,
+    "equipment_registry": null,
+    "parking_citations": null,
+    "traffic_cameras": null,
+    "traffic_crashes": null,
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": null,
+    "foia_logs": null,
+    "building_permits": "9a5w-et7j",
+    "business_licenses": null,
+    "property_assessments": null,
+    "health_inspections": null,
+    "311_requests": null,
+    "court_cases": null,
+    "elections": null
+   }
+  },
+  {
+   "domain": "data.cityofnewyork.us",
+   "jurisdiction": "Department of Parks and Recreation",
+   "jurisdiction_type": "city",
+   "state": "NY",
+   "bucket": "NY",
+   "cell": "us",
+   "portal": "https://data.cityofnewyork.us",
+   "dataset_count": 2422,
+   "records": {
+    "cad_calls_911": "d6zx-ckhd",
+    "arrests_bookings": "7wa7-cvt5",
+    "use_of_force": "f4tj-796d",
+    "traffic_stops": "hn9i-dwpr",
+    "officer_involved_shootings": null,
+    "citizen_complaints": "6xgr-kwjq",
+    "training_certifications": "wxmz-2gii",
+    "alpr_surveillance": "5tgd-xk3z",
+    "body_camera": null,
+    "jail_population": "7479-ugqb",
+    "crime_stats": "fpci-ws56",
+    "tows_impounds": "q5u8-89nv",
+    "fire_ems": "76xm-jjuj",
+    "employee_roster": "5vr7-5fki",
+    "payroll": "k397-673e",
+    "overtime": null,
+    "positions_orgchart": "uaj7-9szf",
+    "pensions": "fypi-ruxh",
+    "discipline": "ndq3-kuef",
+    "financial_disclosure": "2ujk-6z7u",
+    "workforce_diversity": "dbpt-pbmd",
+    "checkbook_vendor": "hukm-snmq",
+    "contracts_procurement": "graj-69em",
+    "purchase_orders": null,
+    "budgets": "46m8-77gv",
+    "grants": "9umc-3b2y",
+    "lawsuits_claims": "ex6k-ym48",
+    "surplus_auctions": "ynic-uz5i",
+    "lobbyists_campaign_finance": "7arw-dbem",
+    "vehicle_inventory": "5rzx-3686",
+    "fuel": "75g4-kk7x",
+    "fleet_maintenance": "guiy-frxt",
+    "avl_gps": null,
+    "equipment_registry": "xdzg-dnpg",
+    "parking_citations": "8zf9-spf8",
+    "traffic_cameras": null,
+    "traffic_crashes": "h9gi-nx95",
+    "redlight_speed_citations": null,
+    "street_maintenance": "x9wy-ing4",
+    "meetings_minutes": "m48u-yjt8",
+    "foia_logs": null,
+    "building_permits": "im9z-53hg",
+    "business_licenses": "u42f-se8e",
+    "property_assessments": "a5nd-6mit",
+    "health_inspections": "rn6p-xvjd",
+    "311_requests": "sqcr-6mww",
+    "court_cases": "atne-2dki",
+    "elections": "kkum-y97z"
+   }
+  },
+  {
+   "domain": "data.ny.gov",
+   "jurisdiction": "New York State Department of Transportation",
+   "jurisdiction_type": "agency",
+   "state": "NY",
+   "bucket": "NY",
+   "cell": "us",
+   "portal": "https://data.ny.gov",
+   "dataset_count": 1037,
+   "records": {
+    "cad_calls_911": "dp6s-fups",
+    "arrests_bookings": "rikd-mt35",
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": "98mr-pebg",
+    "training_certifications": "civu-giic",
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": "nymx-kgkn",
+    "crime_stats": "ca8h-8gjq",
+    "tows_impounds": "9vmq-ij2t",
+    "fire_ems": "u6hu-h7p5",
+    "employee_roster": "khn9-hhpq",
+    "payroll": "ej35-turb",
+    "overtime": "jkya-6vhd",
+    "positions_orgchart": "d763-dxxz",
+    "pensions": null,
+    "discipline": "qwti-3ybe",
+    "financial_disclosure": "e9ss-239a",
+    "workforce_diversity": "s9d4-b4kt",
+    "checkbook_vendor": "rb9h-9fit",
+    "contracts_procurement": "e3e7-qwer",
+    "purchase_orders": null,
+    "budgets": "tc88-gm5r",
+    "grants": "n4r8-9j2b",
+    "lawsuits_claims": "w34r-gwfk",
+    "surplus_auctions": "udn2-m26a",
+    "lobbyists_campaign_finance": "se5j-cmbb",
+    "vehicle_inventory": "vubw-ein5",
+    "fuel": "hgxa-ib84",
+    "fleet_maintenance": "bx99-sb4y",
+    "avl_gps": null,
+    "equipment_registry": "94fv-bak7",
+    "parking_citations": null,
+    "traffic_cameras": null,
+    "traffic_crashes": "n4ys-au5c",
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": null,
+    "foia_logs": null,
+    "building_permits": "kb9s-4gzd",
+    "business_licenses": "4r7n-55mm",
+    "property_assessments": "7vem-aaz7",
+    "health_inspections": "d6dy-3h7r",
+    "311_requests": null,
+    "court_cases": "2qhq-8f6k",
+    "elections": null
+   }
+  },
+  {
+   "domain": "data.oregon.gov",
+   "jurisdiction": "Oregon Department of Justice",
+   "jurisdiction_type": "agency",
+   "state": "OR",
+   "bucket": "OR",
+   "cell": "us",
+   "portal": "https://data.oregon.gov",
+   "dataset_count": 544,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": null,
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": "2ix7-8hwk",
+    "training_certifications": "abf2-ch7a",
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": "wb3p-ppmk",
+    "tows_impounds": null,
+    "fire_ems": "bfdg-4ri9",
+    "employee_roster": "jzxt-nzsu",
+    "payroll": "4cmg-5yp4",
+    "overtime": "imiu-3qgq",
+    "positions_orgchart": "dmf4-rxze",
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": null,
+    "workforce_diversity": "airs-kr94",
+    "checkbook_vendor": "y9g9-xsxs",
+    "contracts_procurement": "qyug-f2km",
+    "purchase_orders": null,
+    "budgets": "axas-qvix",
+    "grants": "9i4y-dwwt",
+    "lawsuits_claims": "p8ud-dzhp",
+    "surplus_auctions": "kijp-9nsu",
+    "lobbyists_campaign_finance": "fku5-vh2b",
+    "vehicle_inventory": null,
+    "fuel": "p3kb-xzez",
+    "fleet_maintenance": "pjba-5k5q",
+    "avl_gps": null,
+    "equipment_registry": null,
+    "parking_citations": "xc4e-hg3n",
+    "traffic_cameras": null,
+    "traffic_crashes": null,
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": "gs36-7t8m",
+    "foia_logs": "r59j-htxm",
+    "building_permits": "xc4e-hg3n",
+    "business_licenses": "q32u-cmam",
+    "property_assessments": null,
+    "health_inspections": "xc4e-hg3n",
+    "311_requests": null,
+    "court_cases": "xc4e-hg3n",
+    "elections": "8h6y-5uec"
+   }
+  },
+  {
+   "domain": "data.texas.gov",
+   "jurisdiction": "Texas Department of Agriculture",
+   "jurisdiction_type": "agency",
+   "state": "TX",
+   "bucket": "TX",
+   "cell": "us",
+   "portal": "https://data.texas.gov",
+   "dataset_count": 814,
+   "records": {
+    "cad_calls_911": "82ee-gbj5",
+    "arrests_bookings": "k3di-36u5",
+    "use_of_force": "92um-beyd",
+    "traffic_stops": "g8g4-j5dn",
+    "officer_involved_shootings": null,
+    "citizen_complaints": "tdzs-qqjn",
+    "training_certifications": "hcbr-9ms7",
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": "25ut-iey2",
+    "crime_stats": "d5x8-xxfd",
+    "tows_impounds": null,
+    "fire_ems": "yfeb-xw4b",
+    "employee_roster": "7vfk-2m7n",
+    "payroll": "6dh5-cse4",
+    "overtime": null,
+    "positions_orgchart": "y9ze-ft94",
+    "pensions": null,
+    "discipline": "mdss-647q",
+    "financial_disclosure": null,
+    "workforce_diversity": "2hki-6gbm",
+    "checkbook_vendor": "ik2z-kd9e",
+    "contracts_procurement": "jrm5-pjax",
+    "purchase_orders": "svjm-sdfz",
+    "budgets": "vuni-wtvk",
+    "grants": "gxpc-5uhr",
+    "lawsuits_claims": "kxv3-diwf",
+    "surplus_auctions": "ghh2-6wm5",
+    "lobbyists_campaign_finance": null,
+    "vehicle_inventory": null,
+    "fuel": "vxxj-htmy",
+    "fleet_maintenance": null,
+    "avl_gps": null,
+    "equipment_registry": "9txw-hkr8",
+    "parking_citations": "gyd4-wuys",
+    "traffic_cameras": null,
+    "traffic_crashes": null,
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": "5pcr-xpgi",
+    "foia_logs": "qg9j-uw8s",
+    "building_permits": "82ee-gbj5",
+    "business_licenses": "7358-krk7",
+    "property_assessments": "m5q4-3y3d",
+    "health_inspections": "m5q4-3y3d",
+    "311_requests": null,
+    "court_cases": "gyd4-wuys",
+    "elections": "y3cg-5qgi"
+   }
+  },
+  {
+   "domain": "data.wa.gov",
+   "jurisdiction": "Washington Department of Fish and WIldlife",
+   "jurisdiction_type": "agency",
+   "state": "WA",
+   "bucket": "WA",
+   "cell": "us",
+   "portal": "https://data.wa.gov",
+   "dataset_count": 1080,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": "myt4-rvx9",
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": "gpri-47xz",
+    "training_certifications": "r5ki-dmfz",
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": "k67g-t283",
+    "crime_stats": "myws-9yw2",
+    "tows_impounds": null,
+    "fire_ems": "h8cm-thw9",
+    "employee_roster": null,
+    "payroll": "h95x-vpyj",
+    "overtime": null,
+    "positions_orgchart": "rpr4-cgyd",
+    "pensions": null,
+    "discipline": "eeja-nwmh",
+    "financial_disclosure": "ehbc-shxw",
+    "workforce_diversity": "j2xg-kg6j",
+    "checkbook_vendor": "nm4j-29kd",
+    "contracts_procurement": "jeuk-pueh",
+    "purchase_orders": null,
+    "budgets": null,
+    "grants": "kas3-3xup",
+    "lawsuits_claims": "4iha-unm9",
+    "surplus_auctions": "3cbn-54c3",
+    "lobbyists_campaign_finance": "c4ag-3cmj",
+    "vehicle_inventory": null,
+    "fuel": "hkzi-c5cu",
+    "fleet_maintenance": null,
+    "avl_gps": null,
+    "equipment_registry": null,
+    "parking_citations": null,
+    "traffic_cameras": null,
+    "traffic_crashes": "yu78-e98h",
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": null,
+    "foia_logs": "2xmg-9s94",
+    "building_permits": "iqrw-294q",
+    "business_licenses": "ucdg-xgbj",
+    "property_assessments": "7qaw-cgfu",
+    "health_inspections": "tb2x-p7u5",
+    "311_requests": null,
+    "court_cases": null,
+    "elections": "6tn4-v96d"
+   }
+  },
+  {
+   "domain": "performance.seattle.gov",
+   "jurisdiction": "Seattle Fire",
+   "jurisdiction_type": "agency",
+   "state": "WA",
+   "bucket": "WA",
+   "cell": "us",
+   "portal": "https://performance.seattle.gov",
+   "dataset_count": 932,
+   "records": {
+    "cad_calls_911": "45ty-9ech",
+    "arrests_bookings": null,
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": null,
+    "training_certifications": "pd59-g6gz",
+    "alpr_surveillance": null,
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": "hn6a-aas4",
+    "tows_impounds": null,
+    "fire_ems": "e3e9-tr72",
+    "employee_roster": "snkh-8p2q",
+    "payroll": null,
+    "overtime": null,
+    "positions_orgchart": null,
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": null,
+    "workforce_diversity": "jkh8-92sz",
+    "checkbook_vendor": "m8nc-urcd",
+    "contracts_procurement": "cuy6-p3wk",
+    "purchase_orders": null,
+    "budgets": "r74k-p3sc",
+    "grants": "by4k-8gkq",
+    "lawsuits_claims": "r7hy-qxsk",
+    "surplus_auctions": null,
+    "lobbyists_campaign_finance": null,
+    "vehicle_inventory": null,
+    "fuel": "xuh8-quqa",
+    "fleet_maintenance": "cd8i-3hhf",
+    "avl_gps": null,
+    "equipment_registry": null,
+    "parking_citations": null,
+    "traffic_cameras": null,
+    "traffic_crashes": "6yj5-xjsp",
+    "redlight_speed_citations": null,
+    "street_maintenance": "6rhi-h5t4",
+    "meetings_minutes": "e3e9-tr72",
+    "foia_logs": null,
+    "building_permits": "2e23-qekg",
+    "business_licenses": "hgpg-qhg5",
+    "property_assessments": "g9yj-tjsg",
+    "health_inspections": null,
+    "311_requests": null,
+    "court_cases": null,
+    "elections": null
+   }
+  },
+  {
+   "domain": "data.cdc.gov",
+   "jurisdiction": "Active Bacterial Core Surveillance",
+   "jurisdiction_type": "agency",
+   "state": null,
+   "bucket": "federal",
+   "cell": "us",
+   "portal": "https://data.cdc.gov",
+   "dataset_count": 1098,
+   "records": {
+    "cad_calls_911": null,
+    "arrests_bookings": null,
+    "use_of_force": null,
+    "traffic_stops": null,
+    "officer_involved_shootings": null,
+    "citizen_complaints": null,
+    "training_certifications": null,
+    "alpr_surveillance": "qvzb-qs6p",
+    "body_camera": null,
+    "jail_population": null,
+    "crime_stats": null,
+    "tows_impounds": null,
+    "fire_ems": "8v6a-z6zq",
+    "employee_roster": "4zxn-f9dq",
+    "payroll": "7siw-u4fz",
+    "overtime": null,
+    "positions_orgchart": null,
+    "pensions": null,
+    "discipline": null,
+    "financial_disclosure": null,
+    "workforce_diversity": "kmap-fsfn",
+    "checkbook_vendor": "ffbi-is3j",
+    "contracts_procurement": null,
+    "purchase_orders": null,
+    "budgets": null,
+    "grants": null,
+    "lawsuits_claims": "rksx-33p3",
+    "surplus_auctions": null,
+    "lobbyists_campaign_finance": "wi5c-cscz",
+    "vehicle_inventory": null,
+    "fuel": null,
+    "fleet_maintenance": null,
+    "avl_gps": null,
+    "equipment_registry": null,
+    "parking_citations": "3crz-97tw",
+    "traffic_cameras": null,
+    "traffic_crashes": null,
+    "redlight_speed_citations": null,
+    "street_maintenance": null,
+    "meetings_minutes": null,
+    "foia_logs": null,
+    "building_permits": null,
+    "business_licenses": null,
+    "property_assessments": null,
+    "health_inspections": "37nu-tuw8",
+    "311_requests": null,
+    "court_cases": "3crz-97tw",
+    "elections": null
+   }
+  }
+ ]
+}

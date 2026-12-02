@@ -145,3 +145,7 @@ env/
 API_Keys*
 *secret*.json
 *credentials*
+
+# Socrata catalog raw-response cache + run state (never commit; docs/records/socrata is generated output)
+scripts/.socrata_cache
+.socrata_cache
