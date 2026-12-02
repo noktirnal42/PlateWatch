@@ -24,6 +24,7 @@ public struct AttachedOpenDataRecord: Sendable, Identifiable, Hashable, Codable 
         public struct UnitRef: Sendable, Hashable, Codable {
             public let unitNumber: String
             public let agencyKey: String   // VehicleIdentity.agencyKey format
+            public init(unitNumber: String, agencyKey: String) { self.unitNumber = unitNumber; self.agencyKey = agencyKey }
         }
     }
 

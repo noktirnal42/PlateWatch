@@ -239,7 +239,7 @@ def platewatch_sources_list() -> dict:
 
 # OpenData tools
 @server.tool(annotations=READ)
-def opendata_search(query: str = '', domain: str | None = None, record_type: str | None = None,
+def platewatch_opendata_search(query: str = '', domain: str | None = None, record_type: str | None = None,
                    limit: int = 50, offset: int = 0) -> dict:
     """Search the Socrata Discovery catalogue for open datasets.
     - query: full-text search across name, description, tags
@@ -256,7 +256,7 @@ def opendata_search(query: str = '', domain: str | None = None, record_type: str
 
 
 @server.tool(annotations=READ)
-def opendata_dataset(domain: str, dataset_id: str) -> dict:
+def platewatch_opendata_dataset(domain: str, dataset_id: str) -> dict:
     """Get dataset metadata by domain and 4x4 ID (e.g., 'data.seattle.gov', 'abcd-1234').
     Returns full dataset info including all column names.
     """
@@ -264,7 +264,7 @@ def opendata_dataset(domain: str, dataset_id: str) -> dict:
 
 
 @server.tool(annotations=READ)
-def opendata_rows(domain: str, dataset_id: str, record_type: str,
+def platewatch_opendata_rows(domain: str, dataset_id: str, record_type: str,
                  select: list[str] | None = None, where: str | None = None,
                  order_by: str | None = None, limit: int = 100, offset: int = 0,
                  full_text: str | None = None) -> dict:
@@ -291,7 +291,7 @@ def opendata_rows(domain: str, dataset_id: str, record_type: str,
 
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
-def opendata_attach_pending(domain: str, dataset_id: str, record_type: str,
+def platewatch_opendata_attach_pending(domain: str, dataset_id: str, record_type: str,
                            row_ids: list[str], target_type: Literal['agency','official','unit','case'],
                            target_id: str, note: str | None = None) -> dict:
     """Attach selected dataset rows as pending Inbox items (human review required).

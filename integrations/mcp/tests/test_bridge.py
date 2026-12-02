@@ -54,7 +54,9 @@ class BridgeTests(unittest.TestCase):
     def test_tool_surface_and_permissions(self):
         tools = asyncio.run(pw.server.list_tools())
         names = {t.name for t in tools}
-        self.assertEqual(len(names), 19)
+        self.assertEqual(len(names), 23)
+        for n in ('platewatch_opendata_search', 'platewatch_opendata_dataset', 'platewatch_opendata_rows', 'platewatch_opendata_attach_pending'):
+            self.assertIn(n, names)
         self.assertIn('platewatch_links_propose', names)
         self.assertIn('platewatch_records_import_csv', names)
         self.assertFalse(any('accept' in n or 'moderate' in n or 'terms_confirm' in n or 'pacer' in n for n in names))

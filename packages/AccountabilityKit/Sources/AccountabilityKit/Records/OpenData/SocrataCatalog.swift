@@ -90,7 +90,11 @@ public struct SocrataCatalog: Sendable {
         var items: [URLQueryItem] = []
 
         if let query, !query.isEmpty { items.append(URLQueryItem(name: "q", value: query)) }
-        if let domains, !domains.isEmpty { items.append(URLQueryItem(name: "domains", value: domains.joined(separator: ","))) }
+        if let domains, !domains.isEmpty {
+            items.append(URLQueryItem(name: "domains", value: domains.joined(separator: ",")))
+            // Some portals (e.g. data.seattle.gov) return nothing unless the search context is that portal.
+            if domains.count == 1 { items.append(URLQueryItem(name: "search_context", value: domains[0])) }
+        }
         if let categories, !categories.isEmpty { items.append(URLQueryItem(name: "categories", value: categories.joined(separator: ","))) }
         if let tags, !tags.isEmpty { items.append(URLQueryItem(name: "tags", value: tags.joined(separator: ","))) }
         items.append(URLQueryItem(name: "limit", value: String(min(max(limit, 1), 1000))))
@@ -119,7 +123,7 @@ public struct SocrataCatalog: Sendable {
     public func dataset(domain: String, id: String) async throws -> OpenDataset {
         var comps = URLComponents(url: region.baseURL, resolvingAgainstBaseURL: false)!
         comps.path += "/\(id)"
-        comps.queryItems = [URLQueryItem(name: "domains", value: domain)]
+        comps.queryItems = [URLQueryItem(name: "domains", value: domain), URLQueryItem(name: "search_context", value: domain)]
 
         var request = URLRequest(url: comps.url!)
         request.setValue("PlateWatch open-data browser (open-source accountability tool)", forHTTPHeaderField: "User-Agent")

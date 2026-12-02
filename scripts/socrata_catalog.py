@@ -1436,7 +1436,7 @@ def fetch_domain_datasets(client: SocrataClient, base: str, domain: str,
     pages = 0
     while pages < max_pages:
         params: Dict[str, Any] = {
-            "domains": domain, "only": "dataset", "limit": PAGE_SIZE,
+            "domains": domain, "search_context": domain, "only": "dataset", "limit": PAGE_SIZE,
             "offset": offset, "order": "name",
         }
         if q:
@@ -1457,7 +1457,7 @@ def fetch_domain_datasets(client: SocrataClient, base: str, domain: str,
 
 def dataset_count(client: SocrataClient, base: str, domain: str) -> Optional[int]:
     base = catalog_base(base)
-    data = client.get_json(base, {"domains": domain, "only": "dataset", "limit": 1})
+    data = client.get_json(base, {"domains": domain, "search_context": domain, "only": "dataset", "limit": 1})
     if isinstance(data, dict) and isinstance(data.get("resultSetSize"), int):
         return data["resultSetSize"]
     return None

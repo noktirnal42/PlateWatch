@@ -335,20 +335,21 @@ private struct DatasetPreviewView: View {
                 }
             }
 
-            Table(preview) {
-                TableColumn("Row ID") { row in
-                    Text(row.id).font(.system(.caption, design: .monospaced))
-                }
-                .width(80)
-
-                // Dynamic columns from first row
-                if let firstRow = preview.first {
-                    ForEach(firstRow.allowlistedFields.keys.sorted(), id: \.self) { key in
-                        TableColumn(key) { row in
-                            Text(row.allowlistedFields[key] ?? "")
-                                .font(.system(.caption, design: .monospaced))
-                                .lineLimit(1)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(preview) { row in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Row \(row.id)").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                            ForEach(row.allowlistedFields.keys.sorted(), id: \.self) { key in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text(key).font(.caption2).foregroundStyle(.secondary).frame(width: 150, alignment: .leading)
+                                    Text(row.allowlistedFields[key] ?? "").font(.caption).lineLimit(2).textSelection(.enabled)
+                                }
+                            }
                         }
+                        .padding(6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.05)))
                     }
                 }
             }
@@ -443,7 +444,7 @@ final class RecordsOpenDataViewModel: ObservableObject {
         }
     }
 
-    func allowlistForSelectedDataset -> OpenDataAllowlist? {
+    var allowlistForSelectedDataset: OpenDataAllowlist? {
         guard let dataset = selectedDataset,
               let recordType = dataset.recordType else { return nil }
         return OpenDataAllowlist.all[recordType]
