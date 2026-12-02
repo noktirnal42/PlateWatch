@@ -91,7 +91,7 @@ struct ConsoleView: View {
                 }
                 Group {
                 switch selection ?? .dashboard {
-                case .dashboard: DashboardPane(hub: hub)
+                case .dashboard: DashboardPane(hub: hub, onNavigate: { selection = $0 })
                 case .live: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
                 case .review: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
                 case .feeds, .map: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
@@ -163,6 +163,7 @@ private struct Stat: View {
 
 struct DashboardPane: View {
     @ObservedObject var hub: HubController
+    let onNavigate: (ConsoleView.Pane) -> Void
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -182,9 +183,9 @@ struct DashboardPane: View {
                     Stat(title: "Live processors", value: hub.presenceStatus == "Live" ? "\(hub.presenceAggregate.activeProcessors)" : (hub.presenceEnabled ? "—" : "Off"), icon: "wave.3.right")
                 }
                 HStack(spacing: 12) {
-                    dashboardAction("Browse cameras", icon: "antenna.radiowaves.left.and.right", pane: "feeds")
-                    dashboardAction("Review evidence", icon: "tray.full", pane: "review")
-                    dashboardAction("Records & FOIA", icon: "doc.text.magnifyingglass", pane: "records")
+                    dashboardAction("Browse cameras", icon: "antenna.radiowaves.left.and.right", pane: .feeds)
+                    dashboardAction("Review evidence", icon: "tray.full", pane: .review)
+                    dashboardAction("Records & FOIA", icon: "doc.text.magnifyingglass", pane: .records)
                 }.buttonStyle(HUDButtonStyle())
                 hudSection("Sources") {
                     VStack(alignment: .leading, spacing: 6) {
@@ -231,9 +232,9 @@ struct DashboardPane: View {
         .hudPanel()
     }
 
-    private func dashboardAction(_ title: String, icon: String, pane: String) -> some View {
+    private func dashboardAction(_ title: String, icon: String, pane: ConsoleView.Pane) -> some View {
         Button(title, systemImage: icon) {
-            NotificationCenter.default.post(name: HubAgentBridge.navigation, object: pane)
+            onNavigate(pane)
         }.help("Open \(title.lowercased())")
     }
 }
@@ -242,6 +243,17 @@ struct CamerasPane: View {
     @ObservedObject var hub: HubController
     @State private var rtspURL = ""
     @State private var devices: [AVCaptureDevice] = []
+
+    private var rtspCandidate: String {
+        rtspURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var validRTSPURL: URL? {
+        guard let url = URL(string: rtspCandidate),
+              url.scheme?.lowercased() == "rtsp",
+              url.host?.isEmpty == false else { return nil }
+        return url
+    }
 
     var body: some View {
         ScrollView {
@@ -258,8 +270,16 @@ struct CamerasPane: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             TextField("rtsp://camera.local/stream", text: $rtspURL).textFieldStyle(.roundedBorder)
-                            Button("Start") { hub.startRTSPStream(url: rtspURL); rtspURL = "" }
-                                .disabled(!rtspURL.lowercased().hasPrefix("rtsp://"))
+                            Button("Start") {
+                                guard let url = validRTSPURL else { return }
+                                hub.startRTSPStream(url: url.absoluteString)
+                                rtspURL = ""
+                            }
+                            .disabled(validRTSPURL == nil)
+                        }
+                        if !rtspURL.isEmpty && validRTSPURL == nil {
+                            Label("Enter an rtsp:// URL with a camera host.", systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(HubTheme.amber)
                         }
                         ForEach(hub.rtspStreams.keys.sorted(), id: \.self) { url in
                             let s = hub.rtspStreams[url]
@@ -291,13 +311,67 @@ struct CamerasPane: View {
 
 struct ModelsPane: View {
     @ObservedObject var hub: HubController
+    @State private var refreshing = false
+
+    private var statusIsHealthy: Bool {
+        hub.modelStatus.localizedStandardContains("active")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LabeledContent("Analysis", value: hub.modelStatus)
-            Button("Check for model updates") { Task { await hub.refreshModels() } }
-            Text("Detectors install from models/registry.json (SHA-256 pinned). A developer override in Application Support › PlateWatchHub › Models › Local takes precedence. Everything runs on this Mac; no frames leave it.")
-                .font(.caption).foregroundStyle(.secondary)
-        }.padding()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HUDLabel("PlateWatch Hub · model center", color: HubTheme.accent)
+                    Text("On-device analysis")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                    Text("Pinned local assets, visible health, and no frame uploads")
+                        .font(HubTheme.mono(11)).foregroundStyle(HubTheme.textSecondary)
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: statusIsHealthy ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .font(.system(size: 24))
+                            .foregroundStyle(statusIsHealthy ? HubTheme.live : HubTheme.amber)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Analysis availability").font(.headline)
+                            Text(hub.modelStatus).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        HUDStatusChip(text: statusIsHealthy ? "Ready" : "Check", color: statusIsHealthy ? HubTheme.live : HubTheme.amber)
+                    }
+                    Divider()
+                    Label("CoreML runs locally on this Mac. Models are resolved from the SHA-256-pinned registry; a developer override may be used from Application Support.", systemImage: "lock.shield")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16)
+                .hudPanel()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HUDLabel("Operations")
+                    HStack {
+                        Label("Refresh the local model inventory", systemImage: "arrow.clockwise")
+                        Spacer()
+                        Button(refreshing ? "Checking…" : "Check for model updates") {
+                            refreshing = true
+                            Task {
+                                await hub.refreshModels()
+                                refreshing = false
+                            }
+                        }
+                        .disabled(refreshing)
+                    }
+                    Text("A refresh checks the configured source and updates only verified model assets. It does not upload frames or change the fleet-only moderation boundary.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(14)
+                .hudPanel()
+            }
+            .padding(24)
+            .frame(maxWidth: 760, alignment: .topLeading)
+        }
     }
 }
 
