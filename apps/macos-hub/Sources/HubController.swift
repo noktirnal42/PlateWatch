@@ -393,6 +393,17 @@ final class HubController: ObservableObject, ReviewHubProviding {
         feedRunner.setLiveVideoSource(liveFeed?.kind == .hls ? liveFeed?.id : nil)
     }
 
+    /// Reopen the catalogued public camera that produced a Review capture.
+    /// The UUID is authoritative; name and URL are display/provenance fallbacks
+    /// only and are never used to guess a different camera.
+    @discardableResult
+    func openCaptureSource(_ source: CaptureSourceDTO) -> Bool {
+        guard let id = source.id, let current = activeFeedSources[id] else { return false }
+        guard current.mayBeAnalysed, current.kind != .rtsp else { return false }
+        openFeedInLive(current)
+        return true
+    }
+
     /// Watched selection = the persisted eye toggles, plus whatever feed is
     /// open in Live (it is analysed while open, regardless of its toggle).
     private var watchedForRunner: Set<UUID> {
@@ -724,6 +735,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
               current.mayBeAnalysed else { return false }
         let recorded = recordFleetHits(in: frame, tier: tier, geohash6: source.geohash6,
                                        mayResolveIdentity: source.mayResolveIdentity, sourceID: source.id.uuidString,
+                                       captureSource: captureSourceDTO(for: source),
                                        source: EvidenceCrop.SourceFrame(pixelBuffer: buffer))
         if displaysInLive,
            let image = CIContext().createCGImage(CIImage(cvPixelBuffer: buffer), from: CIImage(cvPixelBuffer: buffer).extent) {
@@ -816,6 +828,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
               current.mayBeAnalysed else { return }
         let recorded = recordFleetHits(in: frame, tier: tier, geohash6: source.geohash6,
                                        mayResolveIdentity: source.mayResolveIdentity, sourceID: source.id.uuidString,
+                                       captureSource: captureSourceDTO(for: source),
                                        source: EvidenceCrop.SourceFrame(pixelBuffer: buffer))
         if displaysInLive, liveFeed?.id == source.id, liveFeedReloadToken == epoch,
            let image = CIContext().createCGImage(CIImage(cvPixelBuffer: buffer), from: CIImage(cvPixelBuffer: buffer).extent) {
@@ -1248,6 +1261,7 @@ final class HubController: ObservableObject, ReviewHubProviding {
     private func recordFleetHits(in frame: DetectionFrame, tier: AnalysisTier,
                                  geohash6: String? = nil, mayResolveIdentity: Bool = true,
                                  sourceID: String = "home",
+                                 captureSource: CaptureSourceDTO? = nil,
                                  source: EvidenceCrop.SourceFrame? = nil) -> (hits: Int, agencyKeys: [String]) {
         let geohash6 = geohash6 ?? homeGeohash6
         var hits = 0
@@ -1289,7 +1303,8 @@ final class HubController: ObservableObject, ReviewHubProviding {
                 plate: vehicle.plates.first?.best.map(PlateDTO.init),
                 vehicle: VehicleObservationDTO(vehicle),
                 markings: FleetMarkingsDTO(markings),
-                identity: identity)
+                identity: identity,
+                captureSource: captureSource)
             if let payload = try? JSONEncoder.withISODates.encode(dto) {
                 context.insert(PendingSubmission(
                     idempotencyKey: OutboxDrainer.idempotencyKey(for: dto),
@@ -1302,6 +1317,12 @@ final class HubController: ObservableObject, ReviewHubProviding {
             }
         }
         return (hits, agencyKeys)
+    }
+
+    private func captureSourceDTO(for source: PublicFeedSource) -> CaptureSourceDTO {
+        CaptureSourceDTO(id: source.id, name: source.name, url: source.url,
+                         kind: source.kind.rawValue, state: source.state,
+                         citation: source.citation)
     }
 
     /// Identity for a sighting from a fixed camera: the camera's operator-set position is the location hint

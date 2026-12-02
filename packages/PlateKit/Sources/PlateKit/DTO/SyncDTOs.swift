@@ -11,6 +11,10 @@ public struct SightingSubmissionDTO: Sendable, Codable {
     public var exactLongitude: Double?
     public var headingDegrees: Float?
     public var roadClass: String?
+    /// Public camera provenance for captures originating from a catalogued
+    /// traffic/transport feed. This is safe structured metadata, not frame
+    /// bytes or a private location.
+    public var captureSource: CaptureSourceDTO?
     public var cropHashSHA256: String?
     public var cropJPEGBase64: String?     // ≤40 KB thumbnails only
     public var deviceIDHash: String
@@ -32,7 +36,9 @@ public struct SightingSubmissionDTO: Sendable, Codable {
                 cropJPEGBase64: String? = nil, deviceIDHash: String,
                 fleetConfidence: Double, plate: PlateDTO? = nil,
                 vehicle: VehicleObservationDTO, markings: FleetMarkingsDTO? = nil,
-                userConfirmed: Bool? = nil, identity: VehicleIdentity? = nil) {
+                userConfirmed: Bool? = nil, identity: VehicleIdentity? = nil,
+                captureSource: CaptureSourceDTO? = nil) {
+        self.captureSource = captureSource
         self.identity = identity
         self.userConfirmed = userConfirmed
         self.capturedAt = capturedAt
@@ -48,6 +54,28 @@ public struct SightingSubmissionDTO: Sendable, Codable {
         self.plate = plate
         self.vehicle = vehicle
         self.markings = markings
+    }
+}
+
+/// Identifies the public camera that produced a capture. The Hub uses the id
+/// to reopen the current catalogued source in Live, while the name/URL/citation
+/// remain useful if a catalogue entry is later refreshed or removed.
+public struct CaptureSourceDTO: Sendable, Codable, Hashable {
+    public var id: UUID?
+    public var name: String
+    public var url: URL?
+    public var kind: String
+    public var state: String?
+    public var citation: SourceCitation?
+
+    public init(id: UUID? = nil, name: String, url: URL? = nil, kind: String,
+                state: String? = nil, citation: SourceCitation? = nil) {
+        self.id = id
+        self.name = name
+        self.url = url
+        self.kind = kind
+        self.state = state
+        self.citation = citation
     }
 }
 

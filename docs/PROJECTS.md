@@ -98,7 +98,7 @@ tests must stay green before its status advances.
 - **Test:** `swift test --package-path packages/FeedIngest` + Hub scheme tests (see handoff).
 - **CSV import:** standard header mapping, agency and citation URL fields added; [export/source research](research/BRADY-CSV-EXPORTS-2026-10-14.md) records verified conversions and next sources.
 - **QA follow-up:** see [HUB-QA-2026-10-14.md](HUB-QA-2026-10-14.md) for post-Claude/GLM render fixes, source links and outstanding visual checks.
-- **Status:** 2026-10-23 selected-HLS per-track type scheduling and legacy tensor-model adapter implemented; 80 Hub tests (five skips) and 171 FeedIngest tests (four skips), zero failures. Estimates are display-only, short-lived and do not enter fleet records; [verification and model-quality limits](HUB-LIVE-TYPES-2026-10-23.md). Earlier audit and Live delivery/analysis freshness repair: 66 Hub tests (four opt-in skips), 171 FeedIngest tests (four skips), zero failures. TrafficView source comparison and remaining acceptance work are in [the project audit](PROJECT-AUDIT-2026-10-23.md). 2026-10-15 Hub repair builds, tests and signed local installation verified; see
+- **Status:** 2026-12-02 captures now retain authoritative public camera provenance through Review, the agent bridge, and CloudKit; Review exposes the camera column and an Open Live action for current catalogue sources, while legacy records remain explicitly Not recorded. Additive production schema deployment and signed local Hub visual QA verified. PlateWatch Hub build passes; FeedIngest 171 tests (four opt-in skips), zero failures. 2026-10-23 selected-HLS per-track type scheduling and legacy tensor-model adapter implemented; 80 Hub tests (five skips) and 171 FeedIngest tests (four skips), zero failures. Estimates are display-only, short-lived and do not enter fleet records; [verification and model-quality limits](HUB-LIVE-TYPES-2026-10-23.md). Earlier audit and Live delivery/analysis freshness repair: 66 Hub tests (four opt-in skips), 171 FeedIngest tests (four skips), zero failures. TrafficView source comparison and remaining acceptance work are in [the project audit](PROJECT-AUDIT-2026-10-23.md). 2026-10-15 Hub repair builds, tests and signed local installation verified; see
   [repair evidence](HUB-REPAIR-2026-10-15.md). Nevada's keyed catalogue now preserves snapshots and HLS
   per view. Real NV511 HLS playback/analysis and all ten existing favorite previews verified.
   HLS decodes on demand for the selected Live camera; ordinary previews use the bounded live decoder.
@@ -263,7 +263,7 @@ tests must stay green before its status advances.
 - **Docs:** BACKEND, NEXT-STEPS §1, DECISIONS.
 - **Test:** `swift test --package-path packages/PlateSync` &&
   `swift test --package-path server` (33 PlateSync + 58 server tests, no database needed).
-- **Status:** 2026-10-15 production schema export confirms deployment and creator-only
+- **Status:** 2026-12-02 production schema export confirms additive camera-provenance fields and queryable source-ID index; PlateSync 48 and server 68 tests pass. 2026-10-15 production schema export confirms deployment and creator-only
   submission roles. Hub capability and read-only connection diagnostics added; REST fallback
   port now matches server 8083. Signed installed Hub account access and native REST moderation
   refresh/reconnect verified; local per-user reference service restored. REST submissions now strip
@@ -333,7 +333,7 @@ tests must stay green before its status advances.
   field-compatibility, LEGAL-ETHICS encoding, moderation states.
 - **Docs:** LEGAL-ETHICS, DATA-MODEL, AGENTS.md guardrails.
 - **Test:** `swift test --package-path packages/PlateKit`.
-- **Status:** gate + official-plate evidence landed; shared
+- **Status:** 2026-12-02 `SightingSubmissionDTO` carries optional `CaptureSourceDTO` with source citation and remains backward-compatible; PlateKit 84 tests pass. gate + official-plate evidence landed; shared
   `PlateKit.FleetScoring.vehicleGateScore(gate:vehicle:)` is now used by iOS,
   EvalHarness and Hub. The wire DTO carries optional `userConfirmed`; Hub Review
   can bulk-confirm selected evidence, and explicit unconfirmed payloads remain

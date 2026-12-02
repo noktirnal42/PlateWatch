@@ -218,6 +218,12 @@ public struct CloudKitBackend: SyncBackend {
         record["agencyName"] = sighting.identity?.agency?.name
         record["agencyNeedsReview"] = sighting.identity?.agency.map { $0.needsReview ? 1 : 0 } as NSNumber?
         record["plateState"] = sighting.identity?.plate?.state
+        record["sourceID"] = sighting.captureSource?.id?.uuidString
+        record["sourceName"] = sighting.captureSource?.name
+        record["sourceURL"] = sighting.captureSource?.url?.absoluteString
+        record["sourceKind"] = sighting.captureSource?.kind
+        record["sourceState"] = sighting.captureSource?.state
+        record["sourceCitationURL"] = sighting.captureSource?.citation?.url?.absoluteString
         record["moderationState"] = Sighting.ModerationState.pending.rawValue
         // Exact geo is deliberately withheld until fleet-confirmed server-side.
 
@@ -276,7 +282,8 @@ public struct CloudKitBackend: SyncBackend {
         let query = CKQuery(recordType: RecordType.submission, predicate: NSPredicate(value: true))
         let desiredKeys = ["capturedAt", "geohash6", "deviceIDHash", "fleetConfidence",
                            "plateText", "plateRegion", "unitNumber", "vehicleClass",
-                           "agencyKey", "agencyName", "agencyNeedsReview", "moderationState", "userConfirmed"]
+                           "agencyKey", "agencyName", "agencyNeedsReview", "moderationState", "userConfirmed",
+                           "sourceID", "sourceName", "sourceURL", "sourceKind", "sourceState", "sourceCitationURL"]
         var submissions: [OwnedSubmission] = []
         var page = try await publicDB.records(matching: query, inZoneWith: nil,
                                                desiredKeys: desiredKeys, resultsLimit: 200)
@@ -315,7 +322,8 @@ public struct CloudKitBackend: SyncBackend {
                                    unitNumber: record["unitNumber"] as? String)
                 : nil,
             userConfirmed: (record["userConfirmed"] as? NSNumber)?.boolValue,
-            identity: ownedIdentity(from: record))
+            identity: ownedIdentity(from: record),
+            captureSource: captureSource(from: record))
         return OwnedSubmission(dto: dto, idempotencyKey: key,
                                receivedAt: record.modificationDate ?? record.creationDate ?? Date())
     }
@@ -328,6 +336,18 @@ public struct CloudKitBackend: SyncBackend {
         let agency = AgencyIdentity(name: record["agencyName"] as? String ?? key, service: nil, vehicleClass: .unknown,
                                     agencyKey: key, confidence: 0, isInferred: false, needsReview: needsReview)
         return VehicleIdentity(agency: agency)
+    }
+
+    private static func captureSource(from record: CKRecord) -> CaptureSourceDTO? {
+        guard let name = record["sourceName"] as? String, !name.isEmpty else { return nil }
+        let id = (record["sourceID"] as? String).flatMap(UUID.init(uuidString:))
+        let url = (record["sourceURL"] as? String).flatMap(URL.init(string:))
+        let citationURL = (record["sourceCitationURL"] as? String).flatMap(URL.init(string:))
+        let citation = citationURL.map { SourceCitation(sourceType: .openDataPortal, url: $0) }
+        return CaptureSourceDTO(id: id, name: name, url: url,
+                                kind: record["sourceKind"] as? String ?? "snapshotJPEG",
+                                state: record["sourceState"] as? String,
+                                citation: citation)
     }
 
     /// CKQueryOperation.Cursor only round-trips through keyed archiving;

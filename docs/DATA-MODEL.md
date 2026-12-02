@@ -60,6 +60,7 @@ Canonical taxpayer-funded asset.
 | deviceIDHash | String | ed25519 pubkey hash; not identity-bearing |
 | moderationState | pending / fleetConfirmed / redacted / rejected | default pending |
 | fleetConfidence | 0…1 | from on-device gate |
+| captureSource | `CaptureSourceDTO?` | public camera id/name/URL/transport/state plus feed citation; local Review can reopen the confirmed source in Live; no frame bytes |
 
 ### SourceCitation
 `sourceType` ∈ { agencyRoster, fleetRegistry, foiaRelease, auctionListing,
@@ -180,3 +181,11 @@ A hash identifies bytes; it cannot reconstruct an image when no copy survives. T
 second copy protects against loss/corruption of one queue payload, not disk loss.
 Intentional rejection deletes the archive copy after the final queued reference to the
 same hash is removed. No raw frames or image bytes are uploaded by this feature.
+
+## Camera provenance on captures (2026-12-02)
+
+Public-feed captures retain a `CaptureSourceDTO` in the local submission payload. It carries the catalogued camera UUID,
+display name, public source URL, transport, state, and citation URL. Review shows that provenance and offers **Open Live**;
+the Hub resolves the UUID against its confirmed catalogue rather than guessing from a name, time, or geohash. The same
+structured fields are carried through creator-owned CloudKit submissions. Legacy queued captures without this object are
+truthfully shown as having no recorded camera source and cannot be repaired safely after the fact.
