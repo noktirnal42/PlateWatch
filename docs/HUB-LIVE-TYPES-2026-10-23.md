@@ -121,7 +121,6 @@ It now uses the final cumulative count and explicitly marks the type model
 unavailable. The verified registry digest/input-description repair belongs to
 the next WS3 checkpoint; checksum enforcement is preserved. This is a real
 availability gate for selected-HLS type estimates, not a completed deployment.
-
 ### Resolved 2026-10-29
 
 `models/registry.json` and the bundled `VehicleML` registry now pin the published
