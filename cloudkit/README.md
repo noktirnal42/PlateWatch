@@ -46,6 +46,13 @@ Vapor reference server's moderator console and exports are the working path
 and "Recover CloudKit history" fail with `Field 'createdBy' is not marked queryable`. Re-run `cktool validate-schema` / `import-schema`
 against development, test the Hub handoff, then deploy to production. The owner runs this; no token belongs in the repo.
 
+The checked-in schema preserves the existing `PresenceLease` field indexes
+when adding its creator-history index. Review the Dashboard deployment diff
+before deploying: it must not propose removing existing `PresenceLease`
+indexes. The current production environment still reports an index-diff
+mismatch that needs manual reconciliation; production was intentionally left
+unchanged until the diff is additive-only.
+
 
 ## PresenceLease (added 2026-10-19)
 `schema.ckdb` now also declares `PresenceLease` (anonymous, 120-second live-presence leases; see `docs/PRESENCE-DESIGN.md`). Import it into
