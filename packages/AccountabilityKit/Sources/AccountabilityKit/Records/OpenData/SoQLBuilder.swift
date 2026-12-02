@@ -213,6 +213,7 @@ public struct OpenDataRow: Sendable, Identifiable, Hashable, Codable {
     public let id: String              // Socrata `:id` field (row identifier)
     public let datasetRef: DatasetRef  // domain + datasetID
     public let allowlistedFields: [String: String]  // stringified values of allowed columns
+    public let unknownFields: [String: String]      // columns not on allowlist (for transparency)
     public let citation: SourceCitation
     public let retrievedAt: Date
 
@@ -224,6 +225,7 @@ public struct OpenDataRow: Sendable, Identifiable, Hashable, Codable {
 
     /// Creates a row from a raw Socrata JSON object, applying the allowlist for `recordType`.
     /// The `:id` field is required (Socrata always returns it).
+    /// Keeps the row even if no allowlisted columns match (empty allowlistedFields), but tracks unknown columns.
     public init?(raw: [String: Any], datasetRef: DatasetRef, recordType: RecordType, retrievedAt: Date = Date()) {
         guard let id = raw[":id"] as? String ?? raw["id"] as? String ?? raw["_id"] as? String else { return nil }
         self.id = id
@@ -231,10 +233,19 @@ public struct OpenDataRow: Sendable, Identifiable, Hashable, Codable {
         self.retrievedAt = retrievedAt
 
         let allowlist = OpenDataAllowlist.all[recordType] ?? OpenDataAllowlist(type: recordType, allowed: [])
-        let filtered = allowlist.filter(raw)
+        let (matched, unknown) = allowlist.filterWithUnknown(raw)
 
         // Stringify all values for stable storage
-        self.allowlistedFields = filtered.compactMapValues { value in
+        self.allowlistedFields = matched.compactMapValues { value in
+            if let s = value as? String { return s }
+            if let n = value as? NSNumber { return n.stringValue }
+            if let b = value as? Bool { return b ? "true" : "false" }
+            if value is NSNull { return nil }
+            return String(describing: value)
+        }
+        
+        // Store unknown columns for transparency (not persisted, just for display)
+        self.unknownFields = unknown.compactMapValues { value in
             if let s = value as? String { return s }
             if let n = value as? NSNumber { return n.stringValue }
             if let b = value as? Bool { return b ? "true" : "false" }

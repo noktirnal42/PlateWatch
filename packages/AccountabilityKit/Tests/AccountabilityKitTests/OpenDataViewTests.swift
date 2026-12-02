@@ -251,4 +251,97 @@ final class OpenDataViewTests: XCTestCase {
         XCTAssertFalse(allowlist?.allowed.contains("vehicle_1_plate") ?? true)
         XCTAssertFalse(allowlist?.allowed.contains("vehicle_1_vin") ?? true)
     }
+
+    // MARK: - Regression Tests with Real Dataset Fixtures
+
+    /// Regression test for Seattle Use of Force dataset (cos-data.seattle.gov / ppi5-g2bj).
+    /// The portal returns columns: uniqueid, incident_num, incident_type, occured_date_time,
+    /// precinct, sector, beat, officer_id, subject_id, subject_race, subject_gender.
+    /// These must be recognized by the useOfForce allowlist and rows must not be dropped.
+    func testSeattleUseOfForceDatasetRowsNotDropped() {
+        let seattleRow: [String: Any] = [
+            ":id": "row-1",
+            "uniqueid": "2017UOF-0140-1282-10707",
+            "incident_num": 14170,
+            "incident_type": "Level 1 - Use of Force",
+            "occured_date_time": "2017-01-20T14:25:00.000",
+            "precinct": "North",
+            "sector": "UNION",
+            "beat": "U1",
+            "officer_id": 1611,
+            "subject_id": 11611,
+            "subject_race": "Black or African American",
+            "subject_gender": "Male"
+        ]
+        
+        let datasetRef = OpenDataRow.DatasetRef(domain: "cos-data.seattle.gov", datasetID: "ppi5-g2bj")
+        let row = OpenDataRow(raw: seattleRow, datasetRef: datasetRef, recordType: .useOfForce)
+        
+        XCTAssertNotNil(row, "Row should not be nil - allowlist should match Seattle columns")
+        XCTAssertEqual(row?.id, "row-1")
+        
+        // Check that Seattle's columns are recognized
+        let fields = row?.allowlistedFields ?? [:]
+        XCTAssertTrue(fields.keys.contains("uniqueid"), "uniqueid should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("incident_num"), "incident_num should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("incident_type"), "incident_type should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("occured_date_time"), "occured_date_time should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("precinct"), "precinct should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("sector"), "sector should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("beat"), "beat should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("officer_id"), "officer_id should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("subject_id"), "subject_id should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("subject_race"), "subject_race should be allowlisted")
+        XCTAssertTrue(fields.keys.contains("subject_gender"), "subject_gender should be allowlisted")
+        
+        // Row should have data, not be empty
+        XCTAssertFalse(fields.isEmpty, "Row should have allowlisted fields populated")
+        
+        // Check citation is created
+        XCTAssertNotNil(row?.citation)
+        XCTAssertEqual(row?.citation.sourceType, .openDataPortal)
+    }
+
+    /// Regression test: allowlist matching must be case-insensitive.
+    /// Seattle uses lowercase column names but allowlist has mixed case.
+    func testAllowlistMatchingIsCaseInsensitive() {
+        let rawRow: [String: Any] = [
+            ":id": "row-1",
+            "UNIQUEID": "2017UOF-0140-1282-10707",
+            "INCIDENT_NUM": 14170,
+            "INCIDENT_TYPE": "Level 1 - Use of Force",
+            "OFFICER_ID": 1611,
+        ]
+        
+        let datasetRef = OpenDataRow.DatasetRef(domain: "cos-data.seattle.gov", datasetID: "ppi5-g2bj")
+        let parsedRow = OpenDataRow(raw: rawRow, datasetRef: datasetRef, recordType: .useOfForce)
+        
+        XCTAssertNotNil(parsedRow)
+        let fields = parsedRow?.allowlistedFields ?? [:]
+        XCTAssertTrue(fields.keys.contains("UNIQUEID") || fields.keys.contains("uniqueid"))
+        XCTAssertTrue(fields.keys.contains("INCIDENT_NUM") || fields.keys.contains("incident_num"))
+        XCTAssertTrue(fields.keys.contains("INCIDENT_TYPE") || fields.keys.contains("incident_type"))
+        XCTAssertTrue(fields.keys.contains("OFFICER_ID") || fields.keys.contains("officer_id"))
+    }
+
+    /// Test that unknown columns are tracked separately and not dropped silently.
+    func testUnknownColumnsAreTracked() {
+        let rawRow: [String: Any] = [
+            ":id": "row-1",
+            "uniqueid": "2017UOF-0140-1282-10707",
+            "incident_num": 14170,
+            "some_unknown_column": "unknown_value",
+            "another_unknown": 123,
+        ]
+        
+        let datasetRef = OpenDataRow.DatasetRef(domain: "cos-data.seattle.gov", datasetID: "ppi5-g2bj")
+        let parsedRow = OpenDataRow(raw: rawRow, datasetRef: datasetRef, recordType: .useOfForce)
+        
+        XCTAssertNotNil(parsedRow)
+        let unknown = parsedRow?.unknownFields ?? [:]
+        XCTAssertTrue(unknown.keys.contains("some_unknown_column"), "Unknown column should be tracked")
+        XCTAssertTrue(unknown.keys.contains("another_unknown"), "Unknown column should be tracked")
+        XCTAssertEqual(unknown["some_unknown_column"], "unknown_value")
+        XCTAssertEqual(unknown["another_unknown"], "123")
+    }
 }
