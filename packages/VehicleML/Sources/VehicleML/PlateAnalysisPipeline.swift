@@ -1,3 +1,4 @@
+import CoreImage
 import CoreML
 import Foundation
 import PlateKit
@@ -190,6 +191,7 @@ public struct PlateAnalysisPipeline: Sendable {
         var out = baselineFrame
         out.vehicles = fused
         await Self.addTypeAndColor(to: &out, frame: frame, context: context)
+        await Self.addPlateDesign(to: &out, frame: frame, context: context)
         return out
     }
 }
@@ -245,6 +247,46 @@ extension PlateAnalysisPipeline {
                 out.vehicles[index].attributes = attributes
             }
         }
+    }
+
+    /// Runs the plate-design (state) classifier on vehicles that have plate observations.
+    /// Attaches the PlateStateEstimate to the VehicleObservation for fusion in IdentityResolver.
+    static func addPlateDesign(to out: inout DetectionFrame, frame: FramePacketLike, context: AnalysisContext) async {
+        guard context.models["plate-design-classification"] != nil else { return }
+        let classifier = PlateDesignStage()
+        for index in out.vehicles.indices {
+            let vehicle = out.vehicles[index]
+            guard let plate = vehicle.plates.first, let plateCrop = cropPlate(frame, plateBox: plate.boundingBox) else { continue }
+            do {
+                let input = PlateCropInput(pixelBuffer: plateCrop, boundingBox: plate.boundingBox)
+                let estimate = try await classifier.process(input, context: context)
+                out.vehicles[index].plateStateEstimate = estimate
+            } catch {
+                // Plate design classification failed; leave estimate nil (abstain).
+                // This is expected when the model is not installed or the crop is invalid.
+            }
+        }
+    }
+
+    /// Crops the plate region from the frame pixel buffer.
+    private static func cropPlate(_ frame: FramePacketLike, plateBox: NormalizedBox) -> CVPixelBuffer? {
+        let ci = CIImage(cvPixelBuffer: frame.pixelBuffer)
+        let width = ci.extent.width
+        let height = ci.extent.height
+        let x = plateBox.x * width
+        let y = (1 - plateBox.y - plateBox.height) * height // Vision coordinates are bottom-left
+        let w = plateBox.width * width
+        let h = plateBox.height * height
+        let cropRect = CGRect(x: x, y: y, width: w, height: h).intersection(ci.extent)
+        guard cropRect.width >= 32, cropRect.height >= 16 else { return nil }
+        let cropped = ci.cropped(to: cropRect)
+        let ctx = CIContext()
+        var pb: CVPixelBuffer?
+        let attrs = [kCVPixelBufferCGImageCompatibilityKey: true, kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary
+        CVPixelBufferCreate(kCFAllocatorDefault, Int(cropRect.width), Int(cropRect.height), kCVPixelFormatType_32BGRA, attrs, &pb)
+        guard let buffer = pb else { return nil }
+        ctx.render(cropped, to: buffer)
+        return buffer
     }
 }
 
