@@ -130,6 +130,114 @@ final class SourceWatchTests: XCTestCase {
         XCTAssertEqual(log.blocked.count, 1)
     }
 
+    // MARK: CourtListener API substitute (pages return 403 to scrapers)
+
+    private let courtPage = URL(string: "https://www.courtlistener.com/docket/68132742/miller-v-salvaggio/")!
+    private let courtAPI = "https://www.courtlistener.com/api/rest/v4/dockets/68132742/"
+    private func docketJSON(caseName: String = "Miller v. Salvaggio", lastFiling: String = "2025-06-01",
+                            modified: String = "2025-06-02T00:00:00Z") -> HTTPFetchResponse {
+        let body = #"{"id":68132742,"case_name":"\#(caseName)","docket_number":"5:23-cv-1","court_id":"txwd","court":"https://www.courtlistener.com/api/rest/v4/courts/txwd/","date_filed":"2023-01-01","date_terminated":null,"date_last_filing":"\#(lastFiling)","date_modified":"\#(modified)","resource_uri":"https://www.courtlistener.com/api/rest/v4/dockets/68132742/"}"#
+        return .init(data: Data(body.utf8), status: 200)
+    }
+
+    func testCourtListenerDocketIsVerifiedThroughTheAPIWhenThePageRefusesFetches() async {
+        let f = ScriptedFetcher()
+        f.script[courtAPI] = [docketJSON(), docketJSON(caseName: "Miller v. Salvaggio (consolidated)"), code(404)]
+        var log = SourceWatchLog(); log.sync(urls: [courtPage])
+        let w = SourceWatcher(fetcher: f, policy: Policy(answers: [:]), substitute: CourtListenerDocketSource(token: "tok"), pause: {})
+        var r = await w.check(&log, now: t0)
+        XCTAssertEqual(r.checked, 1)
+        XCTAssertEqual(f.requests.count, 1)
+        XCTAssertEqual(f.requests[0].url?.absoluteString, courtAPI, "the page URL itself is never fetched")
+        XCTAssertEqual(f.requests[0].value(forHTTPHeaderField: "Authorization"), "Token tok")
+        XCTAssertNil(f.requests[0].value(forHTTPHeaderField: "If-None-Match"), "the page's ETag does not describe the API response")
+        XCTAssertTrue(f.requests[0].value(forHTTPHeaderField: "User-Agent")?.contains("PlateWatch") == true)
+        XCTAssertEqual(log.sources[0].state, .unchanged, "baseline recorded from the API content")
+
+        r = await w.check(&log, now: t0.addingTimeInterval(86_500))
+        XCTAssertEqual(log.sources[0].state, .changed); XCTAssertEqual(r.changed, 1)
+
+        r = await w.check(&log, now: t0.addingTimeInterval(2 * 86_500))
+        XCTAssertEqual(log.sources[0].state, .gone); XCTAssertEqual(r.gone, 1)
+    }
+
+    func testCourtListenerSubstituteHandlesOnlyDocketPagesAndTheTokenIsOptional() {
+        let s = CourtListenerDocketSource()
+        XCTAssertEqual(s.request(for: courtPage)?.url?.absoluteString, courtAPI)
+        XCTAssertNil(s.request(for: URL(string: "https://www.courtlistener.com/opinion/1/x/")!), "only dockets have this API shape")
+        XCTAssertNil(s.request(for: URL(string: "https://pd.example.gov/docket/1/x")!), "only CourtListener")
+        XCTAssertNil(s.request(for: URL(string: "https://evilcourtlistener.com/docket/1/x/")!), "look-alike host")
+        XCTAssertNil(s.request(for: courtPage)?.value(forHTTPHeaderField: "Authorization"), "no key, no header")
+        XCTAssertEqual(CourtListenerDocketSource(token: "t").request(for: courtPage)?.value(forHTTPHeaderField: "Authorization"), "Token t")
+    }
+
+    func testCourtListenerHashIgnoresUnrelatedMetadataButCatchesTheDocketAndNewFilings() {
+        let s = CourtListenerDocketSource()
+        let base = docketJSON()
+        let editedMetadata = docketJSON(modified: "2026-01-01T00:00:00Z")
+        let renamed = docketJSON(caseName: "Miller v. Salvaggio et al.")
+        let newFiling = docketJSON(lastFiling: "2026-01-02")
+        XCTAssertEqual(s.content(from: base, for: courtPage), s.content(from: editedMetadata, for: courtPage),
+                       "an unrelated metadata edit is not a citation change")
+        XCTAssertNotEqual(s.content(from: base, for: courtPage), s.content(from: renamed, for: courtPage))
+        XCTAssertNotEqual(s.content(from: base, for: courtPage), s.content(from: newFiling, for: courtPage),
+                          "a new filing asks the reader to look again")
+    }
+
+    func testUnparseableAPIResponseIsAFailedCheckNotAGonePage() async {
+        let f = ScriptedFetcher()
+        f.script[courtAPI] = [ok("<html>not a docket</html>"), ok("<html>still not a docket</html>"), docketJSON()]
+        var log = SourceWatchLog(); log.sync(urls: [courtPage])
+        let w = SourceWatcher(fetcher: f, substitute: CourtListenerDocketSource(), pause: {})
+        var r = await w.check(&log, now: t0)
+        XCTAssertEqual(r.failed, 1); XCTAssertEqual(log.sources[0].state, .new, "one bad response is not yet a finding")
+        XCTAssertNotEqual(log.sources[0].state, .gone)
+        _ = await w.check(&log, now: t0.addingTimeInterval(86_500))
+        XCTAssertEqual(log.sources[0].state, .unreachable, "repeated unverifiable responses are reported as unreachable")
+        _ = await w.check(&log, now: t0.addingTimeInterval(2 * 86_500))
+        XCTAssertEqual(log.sources[0].state, .unchanged, "a later valid response clears the failure state")
+    }
+
+    private struct PageGatedSubstitute: SourceSubstitute {
+        let target: URL
+        func request(for url: URL) -> URLRequest? { url == target ? URLRequest(url: URL(string: "https://example.gov/api")!) : nil }
+        func content(from response: HTTPFetchResponse, for url: URL) -> Data? { response.data }
+    }
+
+    func testAPageGatedSubstituteStaysBehindRobots() async {
+        let f = ScriptedFetcher()
+        let s = PageGatedSubstitute(target: a)
+        var log = SourceWatchLog(); log.sync(urls: [a])
+        let w = SourceWatcher(fetcher: f, policy: Policy(answers: ["pd.example.gov": "deny"]), substitute: s, pause: {})
+        let r = await w.check(&log, now: t0)
+        XCTAssertTrue(f.requests.isEmpty, "an API stand-in that does not opt out is still gated by the page's robots decision")
+        XCTAssertEqual(r.blocked, 1); XCTAssertEqual(log.sources[0].state, .blocked)
+        XCTAssertTrue(s.request(for: a) != nil && s.usesPagePolicy, "the default is to respect the policy")
+    }
+
+    func testCourtListenerAPIRequestIsNotGatedByTheHTMLCrawlRules() async {
+        // CourtListener's robots.txt disallows the HTML site for unnamed agents (and 403s our robots request) while advertising
+        // its REST API; the page is never fetched. This is the one documented opt-out, and it is deliberate.
+        XCTAssertFalse(CourtListenerDocketSource().usesPagePolicy)
+        let f = ScriptedFetcher()
+        f.script[courtAPI] = [docketJSON()]
+        var log = SourceWatchLog(); log.sync(urls: [courtPage])
+        let w = SourceWatcher(fetcher: f, policy: Policy(answers: ["www.courtlistener.com": "deny"]),
+                              substitute: CourtListenerDocketSource(), pause: {})
+        let r = await w.check(&log, now: t0)
+        XCTAssertEqual(r.checked, 1); XCTAssertEqual(log.sources[0].state, .unchanged)
+        XCTAssertEqual(f.requests.map { $0.url?.absoluteString }, [courtAPI], "only the API is asked; never the page")
+    }
+
+    func test429ThroughTheSubstituteStopsTheRun() async {
+        let f = ScriptedFetcher()
+        f.script[courtAPI] = [code(429)]
+        var log = SourceWatchLog(); log.sync(urls: [courtPage])
+        let w = SourceWatcher(fetcher: f, substitute: CourtListenerDocketSource(), pause: {})
+        let r = await w.check(&log, now: t0)
+        XCTAssertTrue(r.throttled); XCTAssertEqual(r.checked, 1)
+    }
+
     func testFlagLookupForCitationsReportsTheWorstState() {
         var log = SourceWatchLog(); log.sync(urls: [a, b])
         log.sources[0].state = .changed; log.sources[1].state = .gone

@@ -428,7 +428,10 @@ final class RecordsWorkspace {
         sourceWatch.sync(urls: ledger.citedURLs())
         var log = sourceWatch
         let robots = RobotsCache(session: URLSession(configuration: .ephemeral), userAgent: FeedRunner.userAgent)
-        lastSourceReport = await SourceWatcher(policy: WatchRobotsPolicy(cache: robots)).check(&log)
+        // CourtListener docket pages return 403 to ordinary fetches; verify those citations through its API instead. The token
+        // is optional and only ever goes into the Authorization header of that request.
+        let court = CourtListenerDocketSource(token: RecordsCredentials.read(.courtListenerToken))
+        lastSourceReport = await SourceWatcher(policy: WatchRobotsPolicy(cache: robots), substitute: court).check(&log)
         sourceWatch = log
     }
 
