@@ -185,7 +185,9 @@ same hash is removed. No raw frames or image bytes are uploaded by this feature.
 ## Camera provenance on captures (2026-12-02)
 
 Public-feed captures retain a `CaptureSourceDTO` in the local submission payload. It carries the catalogued camera UUID,
-display name, public source URL, transport, state, and citation URL. Review shows that provenance and offers **Open Live**;
+display name, a redacted public source URL, transport, state, and citation URL. Query-string credentials and one-time
+signatures are removed from the stored URL; Live reopening uses the catalogue UUID. Review shows that provenance and offers **Open Live**;
 the Hub resolves the UUID against its confirmed catalogue rather than guessing from a name, time, or geohash. The same
 structured fields are carried through creator-owned CloudKit submissions. Legacy queued captures without this object are
-truthfully shown as having no recorded camera source and cannot be repaired safely after the fact.
+truthfully shown as having no recorded camera source and cannot be repaired safely after the fact. Retired or removed
+catalogue entries are shown as unavailable rather than guessed from their saved name or URL.
