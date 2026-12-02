@@ -23,6 +23,12 @@ enum SourceCredentials {
     static var socrataToken: String? { key(for: socrataID) }
 
     static let providers: [Provider] = [
+        Provider(id: "searxng-url", name: "SearXNG local instance (optional, official research)",
+                 signupURL: URL(string: "https://docs.searxng.org/")!,
+                 note: "Optional. Your own local SearXNG meta-search instance (no key, no quota). Only loopback, private-network and .local addresses are accepted. Must have JSON output enabled (search.formats: [html, json])."),
+        Provider(id: "tavily", name: "Tavily Search (optional, official research)",
+                 signupURL: URL(string: "https://app.tavily.com/")!,
+                 note: "Optional. Free plan: 1,000 credits/month, no card. Lets automatic official research include general web results via Tavily. Only the official's entered name and role are sent."),
         Provider(id: "brave-search", name: "Brave Search (optional, official research)",
                  signupURL: URL(string: "https://brave.com/search/api/")!,
                  note: "Optional. Lets automatic official research include general web results. Only the official's entered name and role are sent. Without it, research uses courts, Wikipedia, GDELT news and your followed feeds."),
