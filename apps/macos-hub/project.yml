@@ -82,6 +82,9 @@ targets:
       - Sources/WebsiteSnapshotter.swift
       - Sources/Console/ReviewQueue.swift
       - Sources/Console/RecordsOpenDataView.swift
+      - Sources/Console/RecordsOpenDataBrowser.swift
+      - Sources/Console/RecordsOpenDataBrowserViewModel.swift
+      - Tests/OpenDataViewTests.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

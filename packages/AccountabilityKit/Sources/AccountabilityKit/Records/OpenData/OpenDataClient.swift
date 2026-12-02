@@ -72,11 +72,12 @@ public actor OpenDataClient: Sendable {
         let request = query.urlRequest(appToken: appToken)
         let (data, status) = try await fetcher.fetch(request)
 
-        guard status == 200 else { throw ClientError.http(status) }
+        // Check 429 first - rate limiting must be reported before general HTTP errors
         if status == 429 {
             let retryAfter = try? await fetcher.fetchResponse(request).headers["retry-after"].flatMap(TimeInterval.init)
             throw ClientError.rateLimited(retryAfter: retryAfter)
         }
+        guard status == 200 else { throw ClientError.http(status) }
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
             throw ClientError.decoding
