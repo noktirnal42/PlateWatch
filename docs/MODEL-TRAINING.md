@@ -207,6 +207,14 @@ Crawl (owner-approved 2026-10-19, `scripts/crawl_commons_plates.py --cap 100 --a
 
 **2026-12-01 — seventh run: full 50-state Commons crawl + batched augmentation (2 copies).** `scripts/crawl_commons_plates.py --cap 150 --allow-sa` collected **2,146 images across 50 states + DC** (depth-3 crawl). `make_classifier_dataset.py --min 12 --val 0.15 --test 0.15 --group-by-author` → 43 classes, 1,448 / 299 / 284 train/validation/test (8 states dropped: DE, IA, KY, ME, NH, ND, WV, WY). `check_training_overlap.py`: no overlap with eval. CVPixelBufferPool OOM on 5-copy augmentation; used **2 copies** (`augment_plate_dataset.py --copies 2` → 2,896 augmented train images). **Train 83.5 %, validation 60.4 %, test 62.0 %** (284 images, 43 states). Overfitting reduced (97.9 → 83.5 train) but test unchanged from non-augmented baseline. Per-class test recall: **Minnesota 0 %, Arizona 0 %, Nebraska 0 %, Massachusetts 27 %**; Kansas 95 %, Oklahoma 100 %, Tennessee 100 % on tiny test sets. **Does not meet bar** (≥ 95 % precision at ≥ 60 % coverage on real photos); Minneapolis/Waltham acceptance crops not available in this worktree. No model registered or wired in.
 
+**2026-12-01 — real-photo acceptance evaluation (owner's eval/user/).** Ran `scripts/eval_plate_state.swift` against the two Waltham photos (ids 900, 901) and Minneapolis photo (id 902) from `/Volumes/Artificial_Intelligence_Machine_Learning/dev/OpenALPR/eval/user/`:
+- **Waltham (MA) — id 900**: top-3 California=0.67, Connecticut=0.15, Michigan=0.04 → **FAIL** (expected MA)
+- **Waltham stealth (MA) — id 901**: top-3 California=0.58, Connecticut=0.19, Michigan=0.05 → **FAIL** (expected MA)
+- **Minneapolis (MN) — id 902**: top-3 New York=0.84, Connecticut=0.03, California=0.02 → **FAIL** (expected MN)
+**Abstention rate**: 3/3 = 100% (model never outputs MA or MN for these real photos; top predictions are CA, CT, MI, NY).
+**Precision at ≥60% coverage on real photos**: 0% (does not meet ≥95% bar).
+**Conclusion**: Model does not transfer from flat Commons scans to real in-situ photos. Not registered or wired in.
+
 ### Reproducing the fleet crop dataset (one command)
 `scripts/build_fleet_crop_dataset.sh <crawl dir> <out dir> [models dir]` runs the whole recipe from the lessons above: tag with Apple's
 classifier and keep car/truck/bus-like images → cut the main vehicle with the vehicle detector → split **by photographer**

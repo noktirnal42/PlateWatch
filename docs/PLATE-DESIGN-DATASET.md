@@ -62,6 +62,10 @@ and read directly before the gate can clear.
 The gate already treats a missing design as non-exempt
 (`RedactionGateService`), so nothing breaks while this is pending.
 
+## Standing abstentions — 8 data-poor states (2026-12-01)
+
+**Delaware, Iowa, Kentucky, Maine, New Hampshire, North Dakota, West Virginia, Wyoming** have fewer than 12 CC-licensed plate images in Wikimedia Commons under the licence/year/title filters. No DMV specimen images are used without a recorded licence (per owner decision 2026-12-01). The plate-state classifier therefore **returns no state (abstains) for these 8 states**; this is the designed behaviour. The owner may hand-save specimens later with a recorded licence, at which point they will be added to the crawl and the classifier retrained.
+
 ## Review of state DMV specimen images — 2026-10-19 (owner asked to use them "where licence or permission allows")
 Result: **no state is confirmed usable; nothing was downloaded.**
 - No DMV page I could read states a licence for reuse. Virginia's DMV media page (<https://www.dmv.virginia.gov/news/media>) offers three plate images (Standard Passenger, Autumn, Eyes on the Road) "for media use" with no stated terms; "media use" is not a grant for model training, and Virginia's college/organisation plate pages say sponsor-owned designs are copyrighted by the sponsor (state-created scenic plates by the Commonwealth).

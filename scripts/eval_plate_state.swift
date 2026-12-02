@@ -52,7 +52,9 @@ for cls in dirContents {
             print("  -> no targetProbability feature")
             continue 
         }
-        let predicted = probs.max { $0.value < $1.value }?.key ?? ""
+        let sorted = probs.sorted { $0.value > $1.value }
+        print("  Top-3: \(sorted.prefix(3).map { "\($0.key)=\(String(format: "%.2f", $0.value))" }.joined(separator: ", "))")
+        let predicted = sorted.first?.key ?? ""
         total += 1
         perClassTotal[cls, default: 0] += 1
         if predicted == cls { correct += 1; perClassCorrect[cls, default: 0] += 1 }
