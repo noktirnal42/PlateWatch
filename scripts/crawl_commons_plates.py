@@ -61,7 +61,7 @@ def state_name(cat):
 
 states = [c for c in members(ROOT, "subcat")
           if re.match(r"Category:(License plates|Vehicle registration plates) of ", c)
-          and not re.search(r"Samoa|Canal Zone|Guam|Mariana|Puerto Rico|Virgin Islands", c)]
+          and not re.search(r"Samoa|Canal Zone|Guam|Mariana|Puerto Rico|Virgin Islands|Washington, D\.C\.", c)]
 os.makedirs(out, exist_ok=True)
 mpath = os.path.join(out, "manifest.json")
 manifest = json.load(open(mpath)) if os.path.exists(mpath) else []
