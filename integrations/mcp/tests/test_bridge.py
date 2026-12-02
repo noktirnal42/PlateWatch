@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
 import tomllib
 import unittest
 from unittest.mock import patch
@@ -14,6 +15,7 @@ pw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pw)
 
 class BridgeTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'the bridge and installer are macOS/POSIX-permission based')
     def test_rejects_world_readable_discovery_and_bad_port(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'connection.json'
@@ -52,7 +54,10 @@ class BridgeTests(unittest.TestCase):
     def test_tool_surface_and_permissions(self):
         tools = asyncio.run(pw.server.list_tools())
         names = {t.name for t in tools}
-        self.assertEqual(len(names), 18)
+        self.assertEqual(len(names), 23)
+        for n in ('platewatch_opendata_search', 'platewatch_opendata_dataset', 'platewatch_opendata_rows', 'platewatch_opendata_attach_pending'):
+            self.assertIn(n, names)
+        self.assertIn('platewatch_links_propose', names)
         self.assertIn('platewatch_records_import_csv', names)
         self.assertFalse(any('accept' in n or 'moderate' in n or 'terms_confirm' in n or 'pacer' in n for n in names))
         tool = next(t for t in tools if t.name == 'platewatch_feed_preference')
@@ -62,6 +67,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIn('blocked', schema['properties'])
 
 class InstallerTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == 'win32', 'the bridge and installer are macOS/POSIX-permission based')
     def test_preserves_other_settings_and_is_idempotent(self):
         spec = importlib.util.spec_from_file_location('install_pw', HERE / 'install.py')
         installer = importlib.util.module_from_spec(spec); spec.loader.exec_module(installer)

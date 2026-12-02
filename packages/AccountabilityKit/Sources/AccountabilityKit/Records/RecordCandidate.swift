@@ -105,11 +105,32 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
     public var profiles: [OfficialProfile]
     public var links: [PersonLink]
     public var rosterCandidates: [RosterCandidate]
+    /// Append-only history of decisions on unit links (who/what/why/source). Local only; holds no names or locations.
+    public var audit: [LinkAuditEntry]
+    /// Suggestions from automated research (never links). See `OfficialResearcher`.
+    public var leads: [OfficialLead] = []
+    /// Websites and photos found automatically for officials; unverified until a person confirms them.
+    public var findings: [OfficialFinding] = []
+    /// Officers named in watched cases: files started from roster evidence, and individuals awaiting a person's decision.
+    public var officerProposals: [OfficerProposal] = []
+    /// Government bodies named as defendants in cases (cities, departments…), recorded automatically.
+    public var caseEntities: [CaseEntity] = []
+    /// Cases whose parties have already been read (by incident id or candidate key), so they are not fetched again.
+    public var identifiedCases: [String: Date] = [:]
+    /// Case documents and exhibits attached to officials' files (links, with optional local copies).
+    public var artifacts: [OfficialArtifact] = []
+    /// When each official (by profile id) was last researched successfully.
+    public var researchedAt: [String: Date] = [:]
+    /// Saved open-data searches (query + target + schedule).
+    public var openDataSavedSearches: [SavedOpenDataQuery] = []
+
+    public static let maxAuditEntries = 5000
 
     public init(candidates: [RecordCandidate] = [], incidents: [IncidentRecord] = [],
-                profiles: [OfficialProfile] = [], links: [PersonLink] = [], rosterCandidates: [RosterCandidate] = []) {
+                profiles: [OfficialProfile] = [], links: [PersonLink] = [], rosterCandidates: [RosterCandidate] = [],
+                audit: [LinkAuditEntry] = []) {
         self.candidates = candidates; self.incidents = incidents; self.profiles = profiles; self.links = links
-        self.rosterCandidates = rosterCandidates
+        self.rosterCandidates = rosterCandidates; self.audit = audit
     }
 
     /// Tolerates ledgers saved before a field existed (they decode with the missing arrays empty).
@@ -120,7 +141,24 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         profiles = try c.decodeIfPresent([OfficialProfile].self, forKey: .profiles) ?? []
         links = try c.decodeIfPresent([PersonLink].self, forKey: .links) ?? []
         rosterCandidates = try c.decodeIfPresent([RosterCandidate].self, forKey: .rosterCandidates) ?? []
+        audit = try c.decodeIfPresent([LinkAuditEntry].self, forKey: .audit) ?? []
+        leads = try c.decodeIfPresent([OfficialLead].self, forKey: .leads) ?? []
+        findings = try c.decodeIfPresent([OfficialFinding].self, forKey: .findings) ?? []
+        officerProposals = try c.decodeIfPresent([OfficerProposal].self, forKey: .officerProposals) ?? []
+        caseEntities = try c.decodeIfPresent([CaseEntity].self, forKey: .caseEntities) ?? []
+        identifiedCases = try c.decodeIfPresent([String: Date].self, forKey: .identifiedCases) ?? [:]
+        artifacts = try c.decodeIfPresent([OfficialArtifact].self, forKey: .artifacts) ?? []
+        researchedAt = try c.decodeIfPresent([String: Date].self, forKey: .researchedAt) ?? [:]
+        openDataSavedSearches = try c.decodeIfPresent([SavedOpenDataQuery].self, forKey: .openDataSavedSearches) ?? []
     }
+
+    mutating func record(_ action: LinkAuditEntry.Action, link: PersonLink, reason: String? = nil, source: SourceCitation? = nil) {
+        audit.append(LinkAuditEntry(action: action, link: link, reason: reason, source: source))
+        if audit.count > Self.maxAuditEntries { audit.removeFirst(audit.count - Self.maxAuditEntries) }
+    }
+
+    /// Decisions on one link, oldest first.
+    public func history(for linkID: PersonLink.ID) -> [LinkAuditEntry] { audit.filter { $0.linkID == linkID } }
 
     /// Adds new candidates, skipping any whose (kind, reference, citation hash) is already present.
     @discardableResult
@@ -131,7 +169,7 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
         return added
     }
 
-    private static func key(_ c: RecordCandidate) -> String { "\(c.kind.rawValue)|\(c.reference)|\(c.citation.excerptHashSHA256 ?? "")" }
+    public static func key(_ c: RecordCandidate) -> String { "\(c.kind.rawValue)|\(c.reference)|\(c.citation.excerptHashSHA256 ?? "")" }
 
     public var pending: [RecordCandidate] { candidates.filter { $0.review == .pending } }
 
@@ -144,7 +182,10 @@ public struct RecordsLedger: Sendable, Codable, Equatable {
 // MARK: - People: profiles, unit links, record attachment (all explicit human steps, all cited)
 
 public extension RecordsLedger {
-    enum PeopleError: Error, Equatable { case unknownProfile, unknownLink, unknownIncident, communityCitationOnly }
+    enum PeopleError: Error, Equatable {
+        case unknownProfile, unknownLink, unknownIncident, communityCitationOnly
+        case linkRejected, invalidLink, reasonRequired
+    }
 
     /// Adds an official **in their public capacity**; the citation (e.g. the agency's published roster page) is mandatory.
     @discardableResult
@@ -155,21 +196,86 @@ public extension RecordsLedger {
         return profile
     }
 
-    /// Records a *suggested* unit↔person link: confidence below 1, never shown until confirmed.
+    /// Records a *suggested* unit↔person link: confidence below 1, never shown until confirmed. The same claim (official,
+    /// unit and agency, compared ignoring case and punctuation) is never stored twice: a new source is added to the
+    /// existing link as corroboration. A claim a reviewer rejected throws `linkRejected` until it is reopened.
     @discardableResult
     mutating func proposeLink(profileID: OfficialProfile.ID, unitNumber: String, agencyKey: String,
                               confidence: Double = 0.5, citation: SourceCitation) throws -> PersonLink {
         guard profiles.contains(where: { $0.id == profileID }) else { throw PeopleError.unknownProfile }
+        let unit = UnitRecordsIndex.normalise(unitNumber), agency = UnitRecordsIndex.normalise(agencyKey)
+        guard !unit.isEmpty, !agency.isEmpty else { throw PeopleError.invalidLink }
+        let capped = min(confidence, 0.95)
+        if let i = links.firstIndex(where: { Self.sameClaim($0, profileID, unit, agency) }) {
+            guard links[i].rejection == nil else { throw PeopleError.linkRejected }
+            if !links[i].citations.contains(where: { Self.sameSource($0, citation) }) {
+                links[i].citations.append(citation)
+                record(.sourceAdded, link: links[i], source: citation)
+            }
+            if !links[i].isModeratorConfirmed { links[i].confidence = max(links[i].confidence, capped) }
+            return links[i]
+        }
         let link = try PersonLink(officialID: profileID, unitNumber: unitNumber, agencyKey: agencyKey,
-                                  confidence: min(confidence, 0.95), citations: [citation])
+                                  confidence: capped, citations: [citation])
         links.append(link)
+        record(.proposed, link: link, source: citation)
         return link
     }
 
-    /// Confirms a link with an additional **external** citation (a roster, a FOIA release…). A community claim cannot.
+    private static func sameClaim(_ l: PersonLink, _ profile: OfficialProfile.ID, _ unit: String, _ agency: String) -> Bool {
+        l.officialID == profile && UnitRecordsIndex.normalise(l.unitNumber) == unit
+            && UnitRecordsIndex.normalise(l.agencyKey ?? "") == agency
+    }
+
+    private static func sameSource(_ a: SourceCitation, _ b: SourceCitation) -> Bool {
+        a.sourceType == b.sourceType && a.url == b.url && a.excerptHashSHA256 == b.excerptHashSHA256
+    }
+
+    /// Confirms a link with an additional **external** citation (a roster, a FOIA release…). A community claim cannot,
+    /// and neither can a link a reviewer rejected (reopen it first).
     mutating func confirmLink(id: PersonLink.ID, citation: SourceCitation) throws {
         guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        guard links[i].rejection == nil else { throw PeopleError.linkRejected }
         try links[i].moderatorConfirm(additionalCitation: citation)
+        record(.confirmed, link: links[i], source: citation)
+    }
+
+    /// Rejects a proposed or confirmed link. The link and its citations are retained so the claim is not proposed again.
+    mutating func rejectLink(id: PersonLink.ID, reason: String, at date: Date = Date()) throws {
+        let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reason.isEmpty else { throw PeopleError.reasonRequired }
+        guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        links[i].reject(reason: reason, at: date)
+        record(.rejected, link: links[i], reason: reason)
+    }
+
+    /// Puts a rejected link back in review (it is not confirmed).
+    mutating func reopenLink(id: PersonLink.ID) throws {
+        guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        links[i].reopen()
+        record(.reopened, link: links[i])
+    }
+
+    /// Withdraws a confirmed link from every surface and returns it to review, keeping its citations.
+    mutating func revokeLink(id: PersonLink.ID, reason: String) throws {
+        guard !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PeopleError.reasonRequired }
+        guard let i = links.firstIndex(where: { $0.id == id }) else { throw PeopleError.unknownLink }
+        links[i].revokeConfirmation()
+        record(.revoked, link: links[i], reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Links awaiting a human decision.
+    var pendingLinks: [PersonLink] { links.filter(\.isPending) }
+
+    /// Other live (not rejected) claims on the same unit and agency by a *different* official. Units are sometimes shared,
+    /// so this flags rather than resolves: a reviewer decides.
+    func linkConflicts(for id: PersonLink.ID) -> [PersonLink] {
+        guard let l = links.first(where: { $0.id == id }) else { return [] }
+        let unit = UnitRecordsIndex.normalise(l.unitNumber), agency = UnitRecordsIndex.normalise(l.agencyKey ?? "")
+        return links.filter {
+            $0.id != l.id && $0.officialID != l.officialID && $0.rejection == nil
+                && UnitRecordsIndex.normalise($0.unitNumber) == unit && UnitRecordsIndex.normalise($0.agencyKey ?? "") == agency
+        }
     }
 
     /// Attaches an accepted record to a profile. The human chose the profile; nothing infers it.
@@ -181,7 +287,11 @@ public extension RecordsLedger {
 
     /// Removes a profile and everything that points at it (takedown / correction). Records detach, they are not deleted.
     mutating func removeProfile(id: OfficialProfile.ID) {
+        for l in links where l.officialID == id { record(.removed, link: l, reason: "official removed") }
         profiles.removeAll { $0.id == id }
+        findings.removeAll { $0.profileID == id }
+        artifacts.removeAll { $0.profileID == id }
+        leads.removeAll { $0.profileID == id }
         links.removeAll { $0.officialID == id }
         for i in incidents.indices where incidents[i].subjectID == id { incidents[i].subjectID = nil }
     }

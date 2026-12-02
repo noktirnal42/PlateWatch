@@ -52,11 +52,22 @@ The released appearance classes `taxi`/`racing car`, `jeep`, and `fire engine`
 map to coarse `car`, `suv`, and `truck` display labels respectively. None
 establishes a fleet class. Other supported coarse labels use the shared mapper.
 Model weights and their existing Apache-2.0 registry licence are unchanged.
-This adapter is Hub-only: shared/iOS tensor-model compatibility remains a WS3
-follow-up, along with correcting the registry input description.
+
+**Resolved 2026-12-01 (WS3):** the shared `VehicleTypeClassifierStage` in
+`packages/VehicleML` now owns this contract instead of the Hub keeping a
+second copy of the tensor maths. It detects the model input shape, builds the
+`pixel_values` tensor, softmaxes the logits before the unchanged 0.45
+threshold and maps the released classes through `releasedBodyType`. The Hub
+adapter delegates to it, and the bundled registry's type-model entry states
+the tensor contract.
 
 ## Evidence and limits
 
+- VehicleML (shared stage, 2026-12-01): 57 tests pass with two opt-in skips.
+  The shared tensor tests cover RGB channel order, NCHW shape,
+  scaling/normalization, top-left orientation, stable-softmax thresholds,
+  released-label mapping and unsupported-label refusal. The opt-in native test
+  ran the released artifact (ten finite logits) through the shared stage.
 - Hub hostless suite: 80 tests, five opt-in skips, zero failures.
 - FeedIngest: 171 tests, four opt-in skips, zero failures.
 - Tests cover finite crowded-scene coverage, overdue-work priority, cooldown,

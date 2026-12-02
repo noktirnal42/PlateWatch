@@ -167,6 +167,8 @@ The training photos are mostly UK (double-decker buses, UK plates), yet plate *s
 `CoreMLDetectorStage` unchanged (`VNRecognizedObjectObservation`); `EvalHarness --plate-model <file>` compares any model.
 Not yet registered or bundled: neither the app nor the Hub runs a CoreML model today.
 
+**Retrain on the larger Open Images set (2026-10-30/31): did not beat the shipped model, not registered.** 5,131 / 615 / 637 images (CC BY 2.0, `scripts/fetch_openimages.py`), 2,000 iterations, `scripts/train_plate_detector.swift` (about 45 min). Create ML test mAP@IoU0.5 0.416 (varied-IoU 0.218). Eval-harness corpus (62 images): **plate reads 16/62 vs 19/62 for `plate-detector-createml-v1`**, fleet recall 61% vs 63%, precision 100%, 0 civilian false positives. The registry rule is to keep a model only if it beats the current one, so `plate-detector-createml-v1` stays. More data of the same kind (mostly non-US photos) did not help; next candidates are US-plate-heavy data or more iterations. Two earlier runs died when the external drive disconnected; the dataset was then copied to the internal disk for this run.
+
 ### Fleet classifier — Image Classification, Feature Print V1 → V2, 25 iterations (minutes)
 | run | data | split | test acc | your photos (Waltham / Minneapolis) |
 |---|---|---|---|---|
@@ -218,6 +220,16 @@ Crawl (owner-approved 2026-10-19, `scripts/crawl_commons_plates.py --cap 100 --a
 **2026-12-02 — 51-jurisdiction coverage rebuild.** The corrected Commons crawl collected 1,587 licensed images across all 50 states plus Washington, D.C.; the crawl now records TLS failures instead of silently returning an empty dataset. A grouped split with `--min 8 --val 0.15 --test 0.15` kept 48 jurisdictions and dropped New Hampshire (7), North Dakota (5), and Wyoming (6) for insufficient data: 1,089 train / 233 validation / 209 test. `audit_plate_state_coverage.py` reports all 48 retained jurisdictions as tested, and `check_training_overlap.py` found no overlap with the 62-image evaluation corpus. The headless Scene Print v2 baseline produced **98.2% train / 56.0% validation / 55.5% test**; lowest recalls include Arizona, Iowa, Kentucky, Maine, Minnesota, Nebraska, and West Virginia at 0%. This model is not registered or wired. The result confirms that flat Commons/design images and small grouped splits are not sufficient for the real-photo acceptance bar.
 
 **Next data pass:** add targeted standard-issue specimens for NH/ND/WY, increase the weakest classes to at least 20 clean examples, exclude specialty/vanity/disabled/motorcycle plates, and create a separate real-photo plate-crop holdout from owner-approved fleet Review evidence. Keep that holdout out of all training and tuning. Re-run the coverage audit, overlap check, and Minneapolis/MN-NC-KS acceptance cases before considering a model conversion or registry entry.
+
+**2026-12-01 — seventh run: full 50-state Commons crawl + batched augmentation (2 copies).** `scripts/crawl_commons_plates.py --cap 150 --allow-sa` collected **2,146 images across 50 states + DC** (depth-3 crawl). `make_classifier_dataset.py --min 12 --val 0.15 --test 0.15 --group-by-author` → 43 classes, 1,448 / 299 / 284 train/validation/test (8 states dropped: DE, IA, KY, ME, NH, ND, WV, WY). `check_training_overlap.py`: no overlap with eval. CVPixelBufferPool OOM on 5-copy augmentation; used **2 copies** (`augment_plate_dataset.py --copies 2` → 2,896 augmented train images). **Train 83.5 %, validation 60.4 %, test 62.0 %** (284 images, 43 states). Overfitting reduced (97.9 → 83.5 train) but test unchanged from non-augmented baseline. Per-class test recall: **Minnesota 0 %, Arizona 0 %, Nebraska 0 %, Massachusetts 27 %**; Kansas 95 %, Oklahoma 100 %, Tennessee 100 % on tiny test sets. **Does not meet bar** (≥ 95 % precision at ≥ 60 % coverage on real photos); Minneapolis/Waltham acceptance crops not available in this worktree. No model registered or wired in.
+
+**2026-12-01 — real-photo acceptance evaluation (owner's eval/user/).** Ran `scripts/eval_plate_state.swift` against the two Waltham photos (ids 900, 901) and Minneapolis photo (id 902) from `/Volumes/Artificial_Intelligence_Machine_Learning/dev/OpenALPR/eval/user/`:
+- **Waltham (MA) — id 900**: top-3 California=0.67, Connecticut=0.15, Michigan=0.04 → **FAIL** (expected MA)
+- **Waltham stealth (MA) — id 901**: top-3 California=0.58, Connecticut=0.19, Michigan=0.05 → **FAIL** (expected MA)
+- **Minneapolis (MN) — id 902**: top-3 New York=0.84, Connecticut=0.03, California=0.02 → **FAIL** (expected MN)
+**Abstention rate**: 3/3 = 100% (model never outputs MA or MN for these real photos; top predictions are CA, CT, MI, NY).
+**Precision at ≥60% coverage on real photos**: 0% (does not meet ≥95% bar).
+**Conclusion**: Model does not transfer from flat Commons scans to real in-situ photos. Not registered or wired in.
 
 ### Reproducing the fleet crop dataset (one command)
 `scripts/build_fleet_crop_dataset.sh <crawl dir> <out dir> [models dir]` runs the whole recipe from the lessons above: tag with Apple's

@@ -1,3 +1,4 @@
+import AccountabilityKit
 import AppKit
 import FleetImporters
 import PlateKit
@@ -38,6 +39,7 @@ struct RecordsPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Picker("Records workspace", selection: $tab) {
+                Text("Inbox\(RecordsWorkspace.shared.inbox.total > 0 ? " (\(RecordsWorkspace.shared.inbox.total))" : "")").tag(7)
                 Text("FOIA draft").tag(0)
                 Text("Requests").tag(3)
                 Text("Court & lists").tag(4)
@@ -45,7 +47,8 @@ struct RecordsPane: View {
                 Text("Feeds").tag(6)
                 Text("Directory").tag(1)
                 Text("Programme").tag(2)
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 640)
+                Text("Open data").tag(8)
+            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 800)
             ZStack {
                 if tab == 0 || visitedTabs.contains(0) { builder.opacity(tab == 0 ? 1 : 0).allowsHitTesting(tab == 0).accessibilityHidden(tab != 0).disabled(tab != 0) }
                 if tab == 1 || visitedTabs.contains(1) { directory.opacity(tab == 1 ? 1 : 0).allowsHitTesting(tab == 1).accessibilityHidden(tab != 1).disabled(tab != 1) }
@@ -53,7 +56,9 @@ struct RecordsPane: View {
                 if tab == 4 || visitedTabs.contains(4) { RecordsCourtListsView().opacity(tab == 4 ? 1 : 0).allowsHitTesting(tab == 4).accessibilityHidden(tab != 4).disabled(tab != 4) }
                 if tab == 5 || visitedTabs.contains(5) { RecordsPeopleView().opacity(tab == 5 ? 1 : 0).allowsHitTesting(tab == 5).accessibilityHidden(tab != 5).disabled(tab != 5) }
                 if tab == 6 || visitedTabs.contains(6) { RecordsFeedsView().opacity(tab == 6 ? 1 : 0).allowsHitTesting(tab == 6).accessibilityHidden(tab != 6).disabled(tab != 6) }
+                if tab == 7 || visitedTabs.contains(7) { RecordsInboxView().opacity(tab == 7 ? 1 : 0).allowsHitTesting(tab == 7).accessibilityHidden(tab != 7).disabled(tab != 7) }
                 if tab == 2 || visitedTabs.contains(2) { programme.opacity(tab == 2 ? 1 : 0).allowsHitTesting(tab == 2).accessibilityHidden(tab != 2).disabled(tab != 2) }
+                if tab == 8 || visitedTabs.contains(8) { RecordsOpenDataBrowser().opacity(tab == 8 ? 1 : 0).allowsHitTesting(tab == 8).accessibilityHidden(tab != 8).disabled(tab != 8) }
             }
             .onChange(of: tab) { _, value in visitedTabs.insert(value) }
             .onAppear { visitedTabs.insert(tab) }
@@ -312,7 +317,7 @@ struct RecordsPane: View {
                         .frame(maxWidth: .infinity, alignment: .leading).padding(6)
                 }
                 GroupBox("Photos & camera boundary") {
-                    Text("Official photo links can accompany a cited profile for human reference, subject to rights. Where every LEGAL-ETHICS Rule 6 condition holds (cited accountability records, cited public photos, on-device matching, human confirmation, counsel-reviewed jurisdiction gate), an operator's own Hub may identify officials with cited records — off by default and never auto-publishing. Private individuals are never enrolled or matched; biometric templates never leave the device. Vehicle detections do not identify occupants. Person records have no sightings map, location timeline or presence alerts.")
+                    Text("Official photo links can accompany a cited profile for human reference, subject to rights. Where every LEGAL-ETHICS Rule 6 condition holds (cited accountability records, cited public photos, on-device matching, human confirmation, counsel-reviewed jurisdiction gate), an operator's own Hub may identify officials with cited records — off by default and never auto-publishing. Private individuals are never enrolled or matched; biometric templates never leave the device. Vehicle detections do not identify occupants. Person-level sighting history/maps are shown on-device only through cited links (see Unit watch); nothing is published, no home addresses, no off-duty material; local presence alerts are off by default.")
                         .frame(maxWidth: .infinity, alignment: .leading).padding(6)
                 }
                 Link("Records programme & implementation plan", destination: URL(string: "https://github.com/noktirnal42/PlateWatch/blob/main/docs/ACCOUNTABILITY-DATA.md")!)

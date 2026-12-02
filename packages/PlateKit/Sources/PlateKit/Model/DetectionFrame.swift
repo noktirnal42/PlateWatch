@@ -49,11 +49,15 @@ public struct VehicleObservation: Sendable, Identifiable {
     public var featurePrintAnchorLookahead: String?
     /// Classifier-derived attributes, when available.
     public var attributes: VehicleAttributes?
+    /// Plate-state estimate from the plate-design classifier (model prior for state).
+    /// Carries provenance for fusion in IdentityResolver.
+    public var plateStateEstimate: PlateStateEstimate?
 
     public init(id: UUID = UUID(), boundingBox: NormalizedBox,
                 vehicleClass: VehicleClass = .unknown, classConfidence: Double = 0,
                 plates: [PlateObservation] = [], sceneText: [SceneTextObservation] = [],
-                featurePrintAnchorLookahead: String? = nil, attributes: VehicleAttributes? = nil) {
+                featurePrintAnchorLookahead: String? = nil, attributes: VehicleAttributes? = nil,
+                plateStateEstimate: PlateStateEstimate? = nil) {
         self.id = id
         self.boundingBox = boundingBox
         self.vehicleClass = vehicleClass
@@ -62,6 +66,7 @@ public struct VehicleObservation: Sendable, Identifiable {
         self.sceneText = sceneText
         self.featurePrintAnchorLookahead = featurePrintAnchorLookahead
         self.attributes = attributes
+        self.plateStateEstimate = plateStateEstimate
     }
 }
 

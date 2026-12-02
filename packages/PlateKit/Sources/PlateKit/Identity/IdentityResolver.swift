@@ -26,17 +26,20 @@ public struct IdentityResolver: Sendable {
     public func resolve(vehicle: VehicleObservation, location: LocationHint? = nil) -> VehicleIdentity {
         resolve(sceneText: vehicle.sceneText, plates: vehicle.plates, vehicleClass: vehicle.vehicleClass,
                 markings: SceneTextHeuristics.parse(vehicle.sceneText), location: location,
-                enhancedText: vehicle.enhancedText)
+                enhancedText: vehicle.enhancedText, plateStateEstimate: vehicle.plateStateEstimate)
     }
 
     /// - Parameter enhancedText: lines from the contrast-enhanced pass. They may supply the
     ///   *place* (and state) of an already-fleet vehicle; they are never used to decide
     ///   whether it is a fleet vehicle.
+    /// - Parameter plateStateEstimate: optional estimate from the plate-design classifier (model prior).
+    ///   Used only to *rank among* states the other evidence already allows; never as a sole fact.
     public func resolve(sceneText: [SceneTextObservation], plates: [PlateObservation],
                         vehicleClass: VehicleClass, markings: FleetMarkings,
                         location: LocationHint? = nil,
                         enhancedText: [SceneTextObservation] = [],
-                        userState: String? = nil) -> VehicleIdentity {
+                        userState: String? = nil,
+                        plateStateEstimate: PlateStateEstimate? = nil) -> VehicleIdentity {
         var evidence: [IdentityEvidence] = []
         var consistency: [String] = []
 
@@ -79,7 +82,15 @@ public struct IdentityResolver: Sendable {
             evidence.append(.init(field: "state", value: userState, source: .user,
                                   detail: "chosen by the reviewer", confidence: 0.95))
         }
-        let searchStates = ([userState, plateState].compactMap { $0 } + textStates).reduce(into: [String]()) {
+        // Plate-design classifier estimate: use as a prior to rank among allowed states.
+        // Only the top-1 estimate (if it meets the model's thresholds) is considered.
+        let designState = plateStateEstimate?.topState
+        if let ds = designState, ds != "unknown_other" {
+            evidence.append(.init(field: "state", value: ds, source: .classifier,
+                                  detail: "plate design: \(ds) (\(String(format: "%.0f", (plateStateEstimate?.topConfidence ?? 0) * 100))%)",
+                                  confidence: 0.6))
+        }
+        let searchStates = ([userState, plateState, designState].compactMap { $0 } + textStates).reduce(into: [String]()) {
             if !$0.contains($1) { $0.append($1) }
         }
 

@@ -304,3 +304,52 @@ Live snapshot receipt time is separate from analysis time. Identical image bytes
 retain their content-change time and eventually show an “image unchanged” notice.
 This does not prove an upstream outage; a static scene can also stay identical.
 Hashes/timestamps are transient local state and no additional image data is stored.
+
+## Socrata app token (optional) — 2026-12-01
+
+Socrata / Tyler Data & Insights portals (Austin and Calgary camera catalogues, the police-roster open-data importers) work
+**without any key**. An *app token* only identifies this app so Socrata throttles it apart from the shared anonymous pool; it
+unlocks no data. Add one only if imports fail with HTTP 429.
+
+- Get one: Socrata's [Generating App Tokens and API Keys](https://support.socrata.com/hc/en-us/articles/210138558-Generating-App-Tokens-and-API-Keys)
+  (Developer Settings on your portal account). Make a **separate token named for PlateWatch**; do not reuse another app's.
+  You need the *app token* (a short string), not the key-ID/secret pair, which is for writes and private data.
+- Enter it in Hub → Settings → Source API keys → "Socrata open-data portals". It is stored in the Keychain only
+  (this device, when unlocked); never in the repo, UserDefaults, logs or chat.
+- Implementation: `AccountabilityKit.SocrataAppToken` attaches `X-App-Token` only to **https** requests whose path starts with
+  `/resource/` or `/api/`, drops any token that is not 8–64 alphanumeric characters (also blocks header injection), and is used
+  by `RosterFetcher` (every page) and the Austin camera import. Camera image hosts never receive it.
+- A 429 from a roster import now says Socrata is throttling and points to this setting.
+- Tests: `SocrataTokenTests` (valid/invalid tokens, https/path scoping, per-page header, optional use, throttle status).
+  Not yet exercised against a live portal with a real token — do that once the token exists: import one roster with and
+  without it and compare 429 behaviour.
+
+### Creating the Socrata app token — step by step (read from Socrata's pages 2026-12-01)
+Sources: Socrata support, *Generating App Tokens and API Keys* (updated 2025-10-17), and dev.socrata.com *Application Tokens*.
+1. Sign in to your Data & Insights account on **any** Data & Insights domain (for example `evergreen.data.socrata.com`, or
+   the portal where you registered). An account is not tied to the one portal you use.
+2. Open the account menu → **Developer Settings**.
+3. Choose **Create New App Token** and fill in **Name** and **Description**, e.g. name `PlateWatch Hub`, description
+   "Read-only imports of public camera catalogues and police rosters". The name must be unique across *all* registered apps on
+   all domains, so add a suffix (your handle) if it is taken. Leave the Callback Prefix empty: it is only for OAuth apps.
+4. Copy the resulting **App Token** (a short alphanumeric string). That is the value PlateWatch wants. Do **not** use an API
+   Key ID/Secret — those stand in for your username and password, allow write access per your role, and the secret is shown once.
+5. In the Hub: Settings → Source API keys → "Socrata open-data portals" → paste → Save. It is stored in the Keychain.
+6. Verify: import one roster (Records → People → Police rosters) with and without the token; both should work, and the token
+   should only matter if anonymous requests start returning 429.
+Notes: Socrata says requests carrying a token are not throttled unless abusive, while anonymous requests share a per-IP pool;
+the token is sent as the `X-App-Token` header over https (preferred over the `$$app_token` URL parameter, which we never use);
+a leaked token lets someone else spend your quota, so rotate it in Developer Settings if it is ever pasted somewhere public.
+
+**Live check 2026-12-01 (owner's token, Seattle PD roster endpoint):** the token was read from the Keychain, attached as
+`X-App-Token`, and the portal answered 200. A deliberately wrong token also answered 200, so a 200 proves the request path works
+with the header, not that Socrata recognised the token; the benefit only shows under load (anonymous 429s). Opt-in test:
+`PLATEWATCH_SOCRATA_TOKEN=… swift test --filter SocrataLiveTests` (skipped otherwise; never prints the token).
+
+## Brave Search API key (optional; enables web and social-profile research)
+1. Create an account at https://brave.com/search/api/ and choose a plan (a free tier exists; it may ask for a card). The dashboard lists the
+   **subscription token** (an "X-Subscription-Token").
+2. In the Hub: Settings → Source API keys → "Brave Search (optional, official research)" → paste → Save (Keychain only).
+3. Test: Records → People → open an officer → Research now. Without the key the Wikipedia/GDELT/feeds/court sources still run; with it, general web
+   results and (if "Social profiles" is ticked) official-capacity social profiles are added as **unverified findings**.
+Only the official's entered name and role are sent to Brave. Treat the key like the Socrata token: never paste it into chat or the repo.

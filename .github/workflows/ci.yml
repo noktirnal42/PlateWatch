@@ -95,3 +95,7 @@ jobs:
         run: |
           python -m py_compile scripts/convert_models.py
           python -c "import json; json.load(open('models/registry.json'))"
+      - name: Registry integrity (schema, licences, published asset digests)
+        run: |
+          python -m unittest discover -s scripts/tests
+          python scripts/check_registry.py --release models-v0.1.0

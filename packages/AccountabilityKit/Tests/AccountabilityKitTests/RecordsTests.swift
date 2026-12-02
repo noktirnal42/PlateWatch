@@ -245,7 +245,7 @@ final class CourtTests: XCTestCase {
 }
 
 final class UnitRecordsIndexTests: XCTestCase {
-    func testOnlyConfirmedLinksAndCitedRecordsAppearAndNoLocationExists() throws {
+    func testOnlyConfirmedLinksAndCitedRecordsAppearAndNoLocationOnCitedRecords() throws {
         let cite = SourceCitation(sourceType: .agencyRoster, retrievedAt: Date())
         let agency = UUID()
         let officer = try OfficialProfile(name: "Jane Doe", agencyID: agency, citations: [cite])

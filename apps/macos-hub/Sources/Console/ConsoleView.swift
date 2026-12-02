@@ -7,7 +7,7 @@ import SwiftUI
 /// (for enrolled moderators only) moderation.
 struct ConsoleView: View {
     enum Pane: String, CaseIterable, Identifiable {
-        case dashboard = "Dashboard", live = "Live", feeds = "Public feeds", map = "Map", cameras = "Cameras & ingest", review = "Review", models = "Models", records = "Records & FOIA"
+        case dashboard = "Dashboard", live = "Live", feeds = "Public feeds", map = "Map", cameras = "Cameras & ingest", review = "Review", models = "Models", records = "Records & FOIA", watch = "Unit watch"
         case moderation = "Moderation", settings = "Settings", assistant = "Assistant", research = "NVIDIA research"
         var id: String { rawValue }
         var icon: String {
@@ -20,6 +20,7 @@ struct ConsoleView: View {
             case .cameras: return "video"
             case .models: return "cpu"
             case .records: return "doc.text.magnifyingglass"
+            case .watch: return "binoculars"
             case .moderation: return "checkmark.shield"
             case .settings: return "gearshape"
             case .assistant: return "sparkles"
@@ -45,7 +46,8 @@ struct ConsoleView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HUDLabel("PlateWatch Hub", color: HubTheme.accent).padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 8)
                 ForEach(panes) { pane in
-                    Button { selection = pane } label: { HUDSidebarRow(title: pane.rawValue, icon: pane.icon, selected: selection == pane) }
+                    Button { selection = pane } label: { HUDSidebarRow(title: pane.rawValue, icon: pane.icon, selected: selection == pane,
+                                                       badge: pane == .records ? RecordsWorkspace.shared.inbox.total : 0) }
                         .buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
@@ -85,6 +87,10 @@ struct ConsoleView: View {
                     NIMResearchPane().opacity(selection == .research ? 1 : 0)
                         .allowsHitTesting(selection == .research).accessibilityHidden(selection != .research).disabled(selection != .research)
                 }
+                if selection == .watch || visited.contains(.watch) {
+                    UnitWatchPane().opacity(selection == .watch ? 1 : 0)
+                        .allowsHitTesting(selection == .watch).accessibilityHidden(selection != .watch).disabled(selection != .watch)
+                }
                 if selection == .review || visited.contains(.review) {
                     ReviewPane(hub: hub, onQueueChange: hub.refreshPendingCount).opacity(selection == .review ? 1 : 0)
                         .allowsHitTesting(selection == .review).accessibilityHidden(selection != .review).disabled(selection != .review)
@@ -94,6 +100,7 @@ struct ConsoleView: View {
                 case .dashboard: DashboardPane(hub: hub, onNavigate: { selection = $0 })
                 case .live: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
                 case .review: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+                case .watch: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
                 case .feeds, .map: Color.clear.allowsHitTesting(false).accessibilityHidden(true)
                 case .cameras: CamerasPane(hub: hub)
                 case .models: ModelsPane(hub: hub)

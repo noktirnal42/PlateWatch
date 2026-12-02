@@ -73,9 +73,17 @@ targets:
       - Sources/Console/ModeratorAccess.swift
       - Sources/Console/ModerationStore.swift
       - Sources/Console/RecordsWorkspace.swift
+      - Sources/Console/SourceCredentials.swift
       - Sources/Console/ReviewPane.swift
       - Sources/Console/HubTheme.swift
+      - Sources/Console/UnitWatchPane.swift
+      - Sources/Console/UnitWatchStore.swift
+      - Sources/Console/UnitWatchNotifier.swift
+      - Sources/WebsiteSnapshotter.swift
       - Sources/Console/ReviewQueue.swift
+      - Sources/Console/RecordsOpenDataView.swift
+      - Sources/Console/RecordsOpenDataBrowser.swift
+      - Sources/Console/RecordsOpenDataBrowserViewModel.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
