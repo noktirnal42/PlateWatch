@@ -6,7 +6,8 @@ import PlateKit
 public struct OfficialArtifact: Sendable, Identifiable, Hashable, Codable {
     /// `file` is anything the operator adds by hand (an attachment, a screenshot, a saved page).
     /// `snapshot` is a PDF snapshot of a confirmed finding's web page, captured on-device into the vault.
-    public enum Kind: String, Sendable, Codable { case document, exhibit, file, snapshot }
+    /// `openDataExport` is a CSV/JSON export of a Socrata open-data result set saved to the artifact vault.
+    public enum Kind: String, Sendable, Codable { case document, exhibit, file, snapshot, openDataExport }
     public let id: UUID
     public var profileID: OfficialProfile.ID
     public var incidentID: IncidentRecord.ID?

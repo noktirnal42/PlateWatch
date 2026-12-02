@@ -168,8 +168,10 @@ public struct SoQLQuery: Sendable, Hashable, Codable {
     }
 
     private static func isValidOrderBy(_ orderBy: String) -> Bool {
-        // Single column name, optionally followed by " ASC" or " DESC" (case-insensitive)
-        let pattern = #"^[a-zA-Z_][a-zA-Z0-9_:.-]*\s*(asc|desc)?$"#
+        // Single column name, optionally followed by " ASC" or " DESC" (case-insensitive).
+        // Allow Socrata system columns like :id, :created_at, :updated_at, :meta_*.
+        // Also allow regular column names starting with letter/underscore.
+        let pattern = #"^([a-zA-Z_][a-zA-Z0-9_:.-]*|:[a-zA-Z_][a-zA-Z0-9_:.-]*)\s*(asc|desc)?$"#
         return orderBy.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
