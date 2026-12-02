@@ -1,5 +1,17 @@
 # Handoff to OpenCode — 2026-12-01
 
+> **Update 2026-12-01 (OpenCode):** items 2 and 3 below are done. The `ios-review`
+> failure was the large-text watchlist UI assertion (the CoreData lines in the job
+> log are recovery noise), and the test now scrolls boundedly before asserting
+> hittability. The shared `VehicleTypeClassifierStage` now handles the released
+> tensor-input type model, with unit tests and an opt-in native run against the
+> released artifact; the Hub adapter delegates to it. The experimental Android job
+> failed in `setup-android` on the retired `tools` SDK package and also pinned a
+> Gradle below AGP 8.11's minimum; both are fixed and verified locally, but the
+> job still needs one green runner run. Details and evidence:
+> [NEXT-STEPS.md](NEXT-STEPS.md) §13. Item 1 (free web/social search) was
+> completed separately on this branch.
+
 Written by Claude (Sonnet 5.5) because the owner's weekly Claude usage is nearly exhausted. Everything below is current as of branch
 `feat/hub-moderation`; start from its tip (`git log -1`). **Read AGENTS.md and docs/LEGAL-ETHICS.md first** — the guardrails are binding
 (fleet/public-capacity only, provenance on every enrichment, on-device first, no secrets, **one git worktree per session**).

@@ -80,6 +80,10 @@ tests must stay green before its status advances.
   unavailable by `devicectl`, so this is simulator evidence rather than a new physical-device claim.
   The run emitted one non-fatal SwiftUI/XCTest `Invalid frame dimension (negative or non-finite)` warning
   during the large-text keyboard path; no product assertion failed and the warning remains an explicit QA follow-up.
+- **2026-12-01:** the red `ios-review` CI job (run 40974929193) was traced to the large-text watchlist UI test, not to the
+  CoreData sandbox lines in the job log (those are recovery messages that succeeded): one `app.swipeUp()` did not make
+  `fleet-plate-input` hittable in the large-text layout, and Apple's first-use keyboard coachmark can swallow that swipe. The test now
+  dismisses the coachmark and scrolls in a bounded loop before asserting hittability; the local iPhone 17 Pro Max / iOS 26.5 suite passes.
 - **2026-10-18:** receipt withdrawal (`SyncBackend.withdraw`, CloudKit delete / REST takedown request) and a local watchlist alert history landed (PlateSync 39 tests; simulator-verified, not run against live backends).
 - **Next:** handheld iPhone test (portrait+landscape, dusk, motion/thermal), spoken
   VoiceOver audit, received-history/remote withdrawal, physical watch alerts;
@@ -219,6 +223,11 @@ tests must stay green before its status advances.
   cached vehicle/plate detectors before attempting the optional classifier, so a registry outage or
   missing type artifact cannot silently return the Hub to baseline mode (42 VehicleML tests, one
   local-image opt-in skip).
+  2026-12-01: the shared `VehicleTypeClassifierStage` now handles the released tensor-input type model
+  (`pixel_values`, float32 NCHW `[1,3,224,224]`, ViT rescale `1/255` with mean/std `0.5`, logits softmaxed before the unchanged 0.45
+  threshold, released classes mapped by `releasedBodyType`), with unit coverage for channel order, orientation, normalization, threshold
+  and label refusal; the Hub adapter delegates to it and the bundled registry states the tensor contract (57 VehicleML tests, two opt-in
+  skips; the opt-in native test ran the released artifact). Body types stay display-only and never become fleet evidence.
 - **Next:** grow the ground-truth `plate` corpus (USA, licensed, challenging
   low-contrast examples); improve the Vision baseline with a trained OCR model,
   make/model/color classifier (Create ML GUI path); fleet-specific

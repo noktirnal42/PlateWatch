@@ -96,7 +96,13 @@ final class ReviewFlowTests: XCTestCase {
         let app = preview(tab: 2, extraArguments: ["-PWPreviewDark", "-PWPreviewLargeText"])
         capture("ios-watchlist-dark-large-text", app)
         let field = app.textFields["fleet-plate-input"]
-        if !field.isHittable { app.swipeUp() }
+        // Fresh simulators can show Apple's first-use keyboard coachmark, and it
+        // swallows the scroll gesture. Dismiss it before scrolling.
+        dismissKeyboardCoachmark(app)
+        // Dynamic Type can push the field below the first viewport, and one
+        // swipe is not enough in every large-text layout. Scroll in a bounded
+        // loop so the test exercises the real accessibility path.
+        for _ in 0..<4 where !field.isHittable { app.swipeUp() }
         XCTAssertTrue(field.isHittable)
         // Dynamic Type can place the SwiftUI field inside a List cell whose
         // accessibility tap does not promote the UIKit responder on iOS 27.

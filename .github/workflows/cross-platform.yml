@@ -47,10 +47,16 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default package list still asks for the legacy "tools"
+          # package, which Google removed from the SDK repository: sdkmanager
+          # exits 1 with "Failed to find package 'tools'" and the step fails.
+          packages: 'platform-tools'
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          # AGP 8.11 requires Gradle 8.13 or newer.
+          gradle-version: '8.13'
       - name: Assemble debug APK
         working-directory: apps/android
         run: gradle assembleDebug
