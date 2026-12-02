@@ -185,14 +185,14 @@ wire in** until it has rear-view police data. It is not needed for the two refer
 
 ### Plate-state classifier — see the dataset notes in §4c; results appended below when trained.
 
-Before comparing runs, audit the dataset against all 50 states:
+Before comparing runs, audit the dataset against all 50 states plus Washington, D.C.:
 
 ```sh
 python3 -I scripts/audit_plate_state_coverage.py training/plate-state-dataset
 ```
 
 The report distinguishes `tested`, `train-only`, `insufficient-data`, and
-`missing`. A state is not considered covered merely because it has a training
+`missing`. A jurisdiction is not considered covered merely because it has a training
 folder; every release candidate needs held-out examples for the state and a
 separate real-photo acceptance set. This replaces the older shorthand that
 listed eight missing states without accounting for later agency-only additions.

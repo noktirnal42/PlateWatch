@@ -78,14 +78,12 @@ unresolved ("Minneapolis, state unknown — which one?"; MN is offered first). T
 plate-design classifier (MODEL-TRAINING §4c, Create ML Image Classification on plate crops, one
 class per state) — not more OCR. Case is eval id 902 (`eval/user/`, gitignored).
 
-**Status 2026-10-18 — what is blocked, precisely.** Nothing has been trained: `training/plate-state/` does not exist on this
-machine (no images downloaded), so there is no model, no Create ML run and no held-out measurement. The tooling exists
-(`scripts/crawl_commons_plates.py`, CC0/PD/CC BY plus CC BY-SA by the 2026-10-13 owner decision; `scripts/make_classifier_dataset.py`).
-Three things stand between here and a result: (1) the crawl downloads a few thousand Commons files and needs the owner's go-ahead;
-(2) [PLATE-DESIGN-DATASET.md](PLATE-DESIGN-DATASET.md) still lists its licence gate as not cleared — each file's licence must be
-recorded from the manifest the crawler writes; (3) the flat Commons scans will not look like a 12 px banner in a phone photo, so
-the real acceptance test is the Minneapolis crop (eval id 902) and an MN/NC/KS confusion check, not the Create ML test split. Until a
-model passes that, the state stays unresolved and the Hub keeps asking "which one?". No claim is made that the classifier will solve it.
+**Status 2026-12-02 — what is blocked, precisely.** Baseline plate-state classifiers have now been trained from Commons and
+agency specimen data, but none is release-worthy or wired into the product. The best recorded run reaches about 72.7% on a
+small, unchanged 32-jurisdiction holdout; 13 later-added jurisdictions have training examples but no held-out test examples.
+The Minneapolis acceptance crop and MN/NC/KS confusion check remain required. The authoritative next-run coverage report is
+`scripts/audit_plate_state_coverage.py`, which distinguishes all 50 states plus Washington, D.C. as tested, train-only,
+insufficient-data, or missing.
 
 ## Where the location hint comes from (it is a property of the frame's *source*)
 The identity resolver uses a coarse location only to settle ambiguous place names ("Minneapolis" is in MN, NC and KS).

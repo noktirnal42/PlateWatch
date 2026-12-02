@@ -1,6 +1,8 @@
 # PLATE-DESIGN-DATASET.md — licensing review for the plate-design classifier
 
-Status: **gate not cleared.** No image source has been approved for training.
+Status: **conditional gate cleared for the recorded sources.** Commons files are accepted only when their per-file licence is
+recorded; standard-issue agency images are covered by the owner-recorded counsel/fair-use decision in
+[DECISIONS.md](DECISIONS.md). This clears training use only, not image redistribution or use of private-vehicle photos.
 This document is the review record required by
 [DECISIONS.md](DECISIONS.md) (2026-10-11, plate-design classifier) before any
 image is downloaded.

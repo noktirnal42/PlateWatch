@@ -18,10 +18,11 @@ import json
 from pathlib import Path
 
 
-STATES = (
+JURISDICTIONS = (
     ("Alabama", "AL"), ("Alaska", "AK"), ("Arizona", "AZ"),
     ("Arkansas", "AR"), ("California", "CA"), ("Colorado", "CO"),
     ("Connecticut", "CT"), ("Delaware", "DE"), ("Florida", "FL"),
+    ("Washington, D.C.", "DC"),
     ("Georgia", "GA"), ("Hawaii", "HI"), ("Idaho", "ID"),
     ("Illinois", "IL"), ("Indiana", "IN"), ("Iowa", "IA"),
     ("Kansas", "KS"), ("Kentucky", "KY"), ("Louisiana", "LA"),
@@ -57,7 +58,7 @@ def main() -> int:
 
     split_names = ("train", "validation", "test")
     rows = []
-    for state, abbreviation in STATES:
+    for state, abbreviation in JURISDICTIONS:
         counts = {split: files_in(args.dataset / split / state) for split in split_names}
         total = sum(counts.values())
         if total == 0:
@@ -71,7 +72,7 @@ def main() -> int:
         rows.append({"state": state, "abbreviation": abbreviation, **counts,
                      "total": total, "status": status})
 
-    summary = {"stateCount": len(STATES), "dataset": str(args.dataset),
+    summary = {"jurisdictionCount": len(JURISDICTIONS), "dataset": str(args.dataset),
                "minTotal": args.min_total, "states": rows,
                "statusCounts": {status: sum(row["status"] == status for row in rows)
                                 for status in ("tested", "train-only", "insufficient-data", "missing")}}
@@ -79,7 +80,7 @@ def main() -> int:
         print(json.dumps(summary, indent=2, sort_keys=True))
         return 0
 
-    print(f"50-state plate coverage: {summary['statusCounts']}")
+    print(f"51-jurisdiction plate coverage (50 states + D.C.): {summary['statusCounts']}")
     print("state                 train  validation  test  total  status")
     print("--------------------  -----  ----------  ----  -----  ----------------")
     for row in rows:
