@@ -1,10 +1,10 @@
 # PlateWatch — Socrata (Tyler Data and Insights) open-data catalog
 
-_Generated 2026-12-02T01:26:58Z by `scripts/socrata_catalog.py`. This document is regenerated on each run; do not edit by hand._
+_Generated 2026-12-02T02:53:34Z by `scripts/socrata_catalog.py`. This document is regenerated on each run; do not edit by hand._
 
 PlateWatch (`docs/LEGAL-ETHICS.md`) only ingests **public, citable, fleet-relevant** data with provenance. This catalog maps **every jurisdiction that publishes open data on a Socrata "Tyler Data and Insights" portal** and records, per jurisdiction, which datasets match PlateWatch's public-records **record-type taxonomy**. It catalogs dataset *metadata* only — it never downloads dataset contents, never scrapes records, never stores any PII.
 
-**This committed snapshot is a representative subset run** (12 verified Socrata domains across US states, cities, a county-region agency, and federal). The script produces complete output when run full; see How to refresh.
+Full inventory run 2026-12-02 (search_context fix); row counts not fetched
 
 ## Method
 
@@ -98,75 +98,98 @@ Raw API responses are cached under `scripts/.socrata_cache/` (gitignored); delet
 
 ## Coverage statistics (this run)
 
-- **Catalog cells queried:** us
-- **Domains discovered:** 12
-- **Domains processed:** 12
-- **Domain-list source:** {"us": "explicit-list"}
-- **Total datasets (sum of per-domain counts):** 13,249
+- **Catalog cells queried:** eu, us
+- **Domains discovered:** 179
+- **Domains processed:** 179
+- **Domain-list source:** {"eu": "catalog-scan", "us": "catalog-scan"}
+- **Total datasets (sum of per-domain counts):** 48,726
 - **Jurisdictions by output bucket:**
-  - `CA`: 1
-  - `CO`: 1
-  - `IL`: 1
-  - `MD`: 1
-  - `MI`: 1
-  - `NY`: 2
-  - `OR`: 1
-  - `TX`: 1
-  - `WA`: 2
-  - `federal`: 1
+  - `AK`: 1
+  - `CA`: 9
+  - `CO`: 3
+  - `CT`: 1
+  - `DE`: 1
+  - `GA`: 2
+  - `HI`: 3
+  - `IA`: 1
+  - `IL`: 10
+  - `IN`: 2
+  - `KS`: 3
+  - `LA`: 1
+  - `MA`: 2
+  - `MD`: 5
+  - `MI`: 4
+  - `MO`: 16
+  - `MS`: 1
+  - `NJ`: 2
+  - `NY`: 3
+  - `OH`: 2
+  - `OR`: 2
+  - `PA`: 3
+  - `SC`: 1
+  - `TN`: 2
+  - `TX`: 5
+  - `VA`: 3
+  - `VT`: 1
+  - `WA`: 3
+  - `WI`: 2
+  - `WV`: 1
+  - `federal`: 17
+  - `non-us-eu`: 18
+  - `unknown`: 49
 
 ### Domains with ≥1 matching dataset, per record type
 
 | key | Domains with match | Datasets listed |
 |---|---|---|
-| `cad_calls_911` | 4 | 10 |
-| `arrests_bookings` | 6 | 16 |
-| `use_of_force` | 2 | 6 |
-| `traffic_stops` | 2 | 2 |
-| `officer_involved_shootings` | 0 | 0 |
-| `citizen_complaints` | 7 | 19 |
-| `training_certifications` | 9 | 19 |
-| `alpr_surveillance` | 4 | 9 |
-| `body_camera` | 0 | 0 |
-| `jail_population` | 5 | 8 |
-| `crime_stats` | 9 | 27 |
-| `tows_impounds` | 3 | 4 |
-| `fire_ems` | 11 | 29 |
-| `employee_roster` | 9 | 20 |
-| `payroll` | 11 | 30 |
-| `overtime` | 3 | 5 |
-| `positions_orgchart` | 7 | 21 |
-| `pensions` | 1 | 3 |
-| `discipline` | 5 | 11 |
-| `financial_disclosure` | 6 | 14 |
-| `workforce_diversity` | 11 | 29 |
-| `checkbook_vendor` | 12 | 36 |
-| `contracts_procurement` | 10 | 29 |
-| `purchase_orders` | 1 | 1 |
-| `budgets` | 7 | 18 |
-| `grants` | 9 | 21 |
-| `lawsuits_claims` | 8 | 20 |
-| `surplus_auctions` | 6 | 11 |
-| `lobbyists_campaign_finance` | 8 | 22 |
-| `vehicle_inventory` | 3 | 8 |
-| `fuel` | 9 | 23 |
-| `fleet_maintenance` | 8 | 18 |
-| `avl_gps` | 0 | 0 |
-| `equipment_registry` | 6 | 12 |
-| `parking_citations` | 4 | 6 |
-| `traffic_cameras` | 2 | 4 |
-| `traffic_crashes` | 7 | 17 |
-| `redlight_speed_citations` | 1 | 3 |
-| `street_maintenance` | 4 | 12 |
-| `meetings_minutes` | 6 | 14 |
-| `foia_logs` | 4 | 7 |
-| `building_permits` | 11 | 31 |
-| `business_licenses` | 9 | 24 |
-| `property_assessments` | 9 | 23 |
-| `health_inspections` | 9 | 19 |
-| `311_requests` | 3 | 7 |
-| `court_cases` | 5 | 7 |
-| `elections` | 7 | 18 |
+| `cad_calls_911` | 38 | 79 |
+| `arrests_bookings` | 40 | 71 |
+| `use_of_force` | 16 | 26 |
+| `traffic_stops` | 14 | 23 |
+| `officer_involved_shootings` | 6 | 6 |
+| `citizen_complaints` | 34 | 62 |
+| `training_certifications` | 42 | 88 |
+| `alpr_surveillance` | 12 | 23 |
+| `body_camera` | 3 | 4 |
+| `jail_population` | 22 | 34 |
+| `crime_stats` | 84 | 209 |
+| `tows_impounds` | 11 | 15 |
+| `fire_ems` | 63 | 135 |
+| `employee_roster` | 44 | 78 |
+| `payroll` | 69 | 160 |
+| `overtime` | 4 | 6 |
+| `positions_orgchart` | 36 | 66 |
+| `pensions` | 16 | 30 |
+| `discipline` | 20 | 33 |
+| `financial_disclosure` | 16 | 35 |
+| `workforce_diversity` | 73 | 175 |
+| `checkbook_vendor` | 96 | 230 |
+| `contracts_procurement` | 57 | 135 |
+| `purchase_orders` | 10 | 12 |
+| `budgets` | 81 | 180 |
+| `grants` | 37 | 76 |
+| `lawsuits_claims` | 30 | 53 |
+| `surplus_auctions` | 14 | 23 |
+| `lobbyists_campaign_finance` | 28 | 56 |
+| `vehicle_inventory` | 19 | 41 |
+| `fuel` | 31 | 67 |
+| `fleet_maintenance` | 35 | 73 |
+| `avl_gps` | 4 | 4 |
+| `equipment_registry` | 47 | 89 |
+| `parking_citations` | 21 | 31 |
+| `traffic_cameras` | 9 | 14 |
+| `traffic_crashes` | 44 | 88 |
+| `redlight_speed_citations` | 5 | 12 |
+| `street_maintenance` | 28 | 55 |
+| `meetings_minutes` | 32 | 61 |
+| `foia_logs` | 12 | 25 |
+| `building_permits` | 84 | 198 |
+| `business_licenses` | 55 | 106 |
+| `property_assessments` | 67 | 149 |
+| `health_inspections` | 62 | 129 |
+| `311_requests` | 29 | 57 |
+| `court_cases` | 32 | 51 |
+| `elections` | 48 | 102 |
 
 ### Jurisdictions per output file
 

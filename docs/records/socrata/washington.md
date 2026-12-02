@@ -1,13 +1,181 @@
 # Washington
 
-_Generated 2026-12-02T01:26:58Z by `scripts/socrata_catalog.py`. Source: Socrata (Tyler Data and Insights) Discovery API. See [README.md](README.md) for method, taxonomy, and limits._
+_Generated 2026-12-02T02:53:34Z by `scripts/socrata_catalog.py`. Source: Socrata (Tyler Data and Insights) Discovery API. See [README.md](README.md) for method, taxonomy, and limits._
 
 ## Jurisdictions
 
 | Jurisdiction | Type | Portal domain | Datasets | Cell |
 |---|---|---|---|---|
+| City of Seattle | city | [cos-data.seattle.gov](https://cos-data.seattle.gov) | 147 | US |
 | Seattle Fire | agency | [performance.seattle.gov](https://performance.seattle.gov) | 932 | US |
 | Washington Department of Fish and WIldlife | agency | [data.wa.gov](https://data.wa.gov) | 1,080 | US |
+
+## City of Seattle
+
+- **Portal domain:** [cos-data.seattle.gov](https://cos-data.seattle.gov)
+- **Jurisdiction type:** city
+- **Catalog cell:** US
+- **Number of datasets:** 147
+- **Attribution (sample):** City of Seattle
+
+### 911/CAD calls for service and incident reports
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Seattle Real Time Fire 911 Calls | `kzjm-xkqj` | [open](https://cos-data.seattle.gov/Public-Safety/Seattle-Real-Time-Fire-911-Calls/kzjm-xkqj) | n/a | 2026-12-02 | Near Realtime | Public Domain |
+
+### Arrests and bookings
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| SPD Arrest Data | `9bjs-7a7w` | [open](https://cos-data.seattle.gov/Public-Safety/SPD-Arrest-Data/9bjs-7a7w) | n/a | 2026-12-01 | Daily | Public Domain |
+
+### Use of force
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Use Of Force | `ppi5-g2bj` | [open](https://cos-data.seattle.gov/Public-Safety/Use-Of-Force/ppi5-g2bj) | n/a | 2026-12-01 | Daily | Public Domain |
+
+### Officer-involved shootings
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| SPD Officer Involved Shooting (OIS) Data | `mg5r-efcm` | [open](https://cos-data.seattle.gov/Public-Safety/SPD-Officer-Involved-Shooting-OIS-Data/mg5r-efcm) | n/a | 2026-11-18 | Other | Public Domain |
+
+### Citizen complaints and internal affairs
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Office of Police Accountability Complaints | `hyay-5x7b` | [open](https://cos-data.seattle.gov/Public-Safety/Office-of-Police-Accountability-Complaints/hyay-5x7b) | n/a | 2026-12-01 | Daily | Public Domain |
+| Discrimination Complaints Filed by Month and Type, 2017-Present | `bb86-nj6i` | [open](https://cos-data.seattle.gov/City-Administration/Discrimination-Complaints-Filed-by-Month-and-Type-/bb86-nj6i) | n/a | 2026-12-01 | Monthly | Public Domain |
+| Code Complaints and Violations | `ez4a-iug7` | [open](https://cos-data.seattle.gov/Built-Environment/Code-Complaints-and-Violations/ez4a-iug7) | n/a | 2026-12-02 | Daily | Public Domain |
+
+### Training and certifications
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Civil Rights Training and Outreach Events by Month, 2017-Present | `3rv8-t4pb` | [open](https://cos-data.seattle.gov/City-Administration/Civil-Rights-Training-and-Outreach-Events-by-Month/3rv8-t4pb) | n/a | 2026-12-01 | Monthly | Public Domain |
+
+### Crime statistics
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| SPD Crime Data: 2008-Present | `tazs-3rd5` | [open](https://cos-data.seattle.gov/Public-Safety/SPD-Crime-Data-2008-Present/tazs-3rd5) | n/a | 2026-12-01 | Daily | Public Domain |
+| Seattle Crime Stats by 1990 Census Tract 1996-2007 | `e3zj-s4zh` | [open](https://cos-data.seattle.gov/Public-Safety/Seattle-Crime-Stats-by-1990-Census-Tract-1996-2007/e3zj-s4zh) | n/a | 2025-01-29 | One Time | Public Domain |
+| SPD Officer Involved Shooting (OIS) Data | `mg5r-efcm` | [open](https://cos-data.seattle.gov/Public-Safety/SPD-Officer-Involved-Shooting-OIS-Data/mg5r-efcm) | n/a | 2026-11-18 | Other | Public Domain |
+
+### Tows and impounds
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Monthly Tow Statistics 2021-Current | `9gb2-237x` | [open](https://cos-data.seattle.gov/dataset/Monthly-Tow-Statistics-2021-Current/9gb2-237x) | n/a | 2025-05-09 | To Be Determined | n/a |
+
+### Fire and EMS incidents
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Seattle Rescue Plan | `uxxb-mmuq` | [open](https://cos-data.seattle.gov/City-Administration/Seattle-Rescue-Plan/uxxb-mmuq) | n/a | 2025-01-30 | Quarterly | Public Domain |
+
+### Payroll and compensation
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| City of Seattle Wage Data | `2khk-5ukd` | [open](https://cos-data.seattle.gov/City-Administration/City-of-Seattle-Wage-Data/2khk-5ukd) | n/a | 2026-11-23 | Monthly | Public Domain |
+
+### Positions and org charts
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Checkouts by Title | `tmmm-ytt6` | [open](https://cos-data.seattle.gov/Community-and-Culture/Checkouts-by-Title/tmmm-ytt6) | n/a | 2026-09-06 | Monthly | Public Domain |
+| Checkouts By Title (Physical Items) | `5src-czff` | [open](https://cos-data.seattle.gov/Community-and-Culture/Checkouts-By-Title-Physical-Items-/5src-czff) | n/a | 2026-09-06 | Daily | Public Domain |
+
+### Employee discipline
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Seattle Police Disciplinary Appeals | `2qns-g7s7` | [open](https://cos-data.seattle.gov/Public-Safety/Seattle-Police-Disciplinary-Appeals/2qns-g7s7) | n/a | 2025-03-04 | Other | Public Domain |
+
+### Financial disclosures and ethics filings
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Public Disclosure Requests | `4sup-g4bi` | [open](https://cos-data.seattle.gov/City-Administration/Public-Disclosure-Requests/4sup-g4bi) | n/a | 2026-10-01 | Daily | Public Domain |
+
+### Workforce diversity
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| City of Seattle Staff Demographics | `5avq-r9hj` | [open](https://cos-data.seattle.gov/City-Administration/City-of-Seattle-Staff-Demographics/5avq-r9hj) | n/a | 2026-11-23 | Monthly | Public Domain |
+
+### Budgets
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| City of Seattle Capital Budget | `m6va-m4qe` | [open](https://cos-data.seattle.gov/City-Administration/City-of-Seattle-Capital-Budget/m6va-m4qe) | n/a | 2026-09-22 | One Time | Public Domain |
+| City of Seattle Operating Budget | `8u2j-imqx` | [open](https://cos-data.seattle.gov/City-Administration/City-of-Seattle-Operating-Budget/8u2j-imqx) | n/a | 2026-09-22 | One Time | Public Domain |
+| Open Budget - Capital Projects Details | `bsgq-948x` | [open](https://cos-data.seattle.gov/City-Administration/Open-Budget-Capital-Projects-Details/bsgq-948x) | n/a | 2025-09-17 | One Time | Public Domain |
+
+### Lawsuits, claims and settlements
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Discrimination Case Settlements by Month, 2017-Present | `qqw9-cbst` | [open](https://cos-data.seattle.gov/City-Administration/Discrimination-Case-Settlements-by-Month-2017-Pres/qqw9-cbst) | n/a | 2026-12-01 | Monthly | Public Domain |
+
+### Surplus and auctions
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Current Fleet Surplus/Auction List | `6gnm-7jex` | [open](https://cos-data.seattle.gov/City-Administration/Current-Fleet-Surplus-Auction-List/6gnm-7jex) | n/a | 2026-10-20 | Monthly | Public Domain |
+
+### Government vehicle inventory
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Active Fleet Complement | `enxu-fgzb` | [open](https://cos-data.seattle.gov/City-Administration/Active-Fleet-Complement/enxu-fgzb) | n/a | 2026-10-20 | Monthly | Public Domain |
+| Sold Fleet Equipment | `y6ef-jf2w` | [open](https://cos-data.seattle.gov/City-Administration/Sold-Fleet-Equipment/y6ef-jf2w) | n/a | 2026-10-20 | Monthly | Public Domain |
+| Current Fleet Surplus/Auction List | `6gnm-7jex` | [open](https://cos-data.seattle.gov/City-Administration/Current-Fleet-Surplus-Auction-List/6gnm-7jex) | n/a | 2026-10-20 | Monthly | Public Domain |
+
+### Equipment and asset registries
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Sold Fleet Equipment | `y6ef-jf2w` | [open](https://cos-data.seattle.gov/City-Administration/Sold-Fleet-Equipment/y6ef-jf2w) | n/a | 2026-10-20 | Monthly | Public Domain |
+
+### Public records (FOIA) request logs
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| PDRs Prior to using "City of Seattle Public Records Request Center" | `6qkn-8xvw` | [open](https://cos-data.seattle.gov/Public-Safety/PDRs-Prior-to-using-City-of-Seattle-Public-Records/6qkn-8xvw) | n/a | 2025-01-29 | Daily | Public Domain |
+| PDRs After using "City of Seattle Public Records Request Center" | `wj44-r6br` | [open](https://cos-data.seattle.gov/City-Administration/PDRs-After-using-City-of-Seattle-Public-Records-Re/wj44-r6br) | n/a | 2025-01-30 | Daily | Public Domain |
+
+### Building permits and code enforcement
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Building Permits | `76t5-zqzr` | [open](https://cos-data.seattle.gov/Built-Environment/Building-Permits/76t5-zqzr) | n/a | 2026-12-01 | Daily | Public Domain |
+| Electrical Permits | `c4tj-daue` | [open](https://cos-data.seattle.gov/Built-Environment/Electrical-Permits/c4tj-daue) | n/a | 2026-12-02 | Daily | Public Domain |
+| Code Compliance Violations by Month | `4m8w-zxcb` | [open](https://cos-data.seattle.gov/Built-Environment/Code-Compliance-Violations-by-Month/4m8w-zxcb) | n/a | 2026-12-02 | Monthly | Public Domain |
+
+### Business licenses
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Active Business License Tax Certificate | `wnbq-64tb` | [open](https://cos-data.seattle.gov/City-Administration/Active-Business-License-Tax-Certificate/wnbq-64tb) | n/a | 2026-12-01 | Daily | Public Domain |
+| Seattle Pet Licenses | `jguv-t9rb` | [open](https://cos-data.seattle.gov/City-Administration/Seattle-Pet-Licenses/jguv-t9rb) | n/a | 2026-10-06 | Quarterly | Public Domain |
+| Short Term Rental License | `s7df-xba4` | [open](https://cos-data.seattle.gov/City-Administration/Short-Term-Rental-License/s7df-xba4) | n/a | 2026-12-02 | Daily | Public Domain |
+
+### Health inspections
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Seattle Department of Construction and Inspections Employee Contact | `yb5c-ur9z` | [open](https://cos-data.seattle.gov/City-Administration/Seattle-Department-of-Construction-and-Inspections/yb5c-ur9z) | n/a | 2026-12-01 | Monthly | Public Domain |
+
+### 311 requests
+
+| Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
+|---|---|---|---|---|---|---|
+| Customer Service Requests | `5ngg-rpne` | [open](https://cos-data.seattle.gov/City-Administration/Customer-Service-Requests/5ngg-rpne) | n/a | 2026-12-01 | Daily | Public Domain |
+| Customer Service Request Tracking Data | `43nw-pkdq` | [open](https://cos-data.seattle.gov/City-Administration/Customer-Service-Request-Tracking-Data/43nw-pkdq) | n/a | 2026-12-02 | Daily | Public Domain |
 
 ## Seattle Fire
 
@@ -165,184 +333,184 @@ _Generated 2026-12-02T01:26:58Z by `scripts/socrata_catalog.py`. Source: Socrata
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Arrests for Criminal Offenses (Groups A & B) as Reported by the Asotin County Sheriff's Office to NIBRS | `myt4-rvx9` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Groups-A-B-as-Report/myt4-rvx9) | 54 | 2022-02-08 | Annually | Public Domain U.S. Government |
-| Arrests for Criminal Offenses Reported by the Asotin Police Department to NIBRS (Groups A and B) | `x4z7-ddhj` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-by-the-Asot/x4z7-ddhj) | 21 | 2022-02-08 | Annually | Public Domain U.S. Government |
-| Arrests for Criminal Offenses Reported to the Clarkston Police Department, NIBRS Group A | `ts74-pnhq` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-to-the-Clar/ts74-pnhq) | 165 | 2022-03-14 | Annually | Public Domain U.S. Government |
+| Arrests for Criminal Offenses (Groups A & B) as Reported by the Asotin County Sheriff's Office to NIBRS | `myt4-rvx9` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Groups-A-B-as-Report/myt4-rvx9) | n/a | 2022-02-08 | Annually | Public Domain U.S. Government |
+| Arrests for Criminal Offenses Reported by the Asotin Police Department to NIBRS (Groups A and B) | `x4z7-ddhj` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-by-the-Asot/x4z7-ddhj) | n/a | 2022-02-08 | Annually | Public Domain U.S. Government |
+| Arrests for Criminal Offenses Reported to the Clarkston Police Department, NIBRS Group A | `ts74-pnhq` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-to-the-Clar/ts74-pnhq) | n/a | 2022-03-14 | Annually | Public Domain U.S. Government |
 
 ### Citizen complaints and internal affairs
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Attorney General Consumer Complaints | `gpri-47xz` | [open](https://data.wa.gov/Consumer-Protection/Attorney-General-Consumer-Complaints/gpri-47xz) | 288,984 | 2026-12-01 | Daily | n/a |
-| Complaint By Practice | `fvrz-yz45` | [open](https://data.wa.gov/Consumer-Protection/Complaint-By-Practice/fvrz-yz45) | 661,307 | 2026-12-01 | Daily | n/a |
+| Attorney General Consumer Complaints | `gpri-47xz` | [open](https://data.wa.gov/Consumer-Protection/Attorney-General-Consumer-Complaints/gpri-47xz) | n/a | 2026-12-01 | Daily | n/a |
+| Complaint By Practice | `fvrz-yz45` | [open](https://data.wa.gov/Consumer-Protection/Complaint-By-Practice/fvrz-yz45) | n/a | 2026-12-01 | Daily | n/a |
 
 ### Training and certifications
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Washington State Criminal Justice Training Commission Officer Certification Cases | `r5ki-dmfz` | [open](https://data.wa.gov/Public-Safety/Washington-State-Criminal-Justice-Training-Commiss/r5ki-dmfz) | 3,196 | 2026-11-19 | Twice Monthly | n/a |
-| L&I Apprenticeship Training Agent details | `2sqz-x45d` | [open](https://data.wa.gov/Labor/L-I-Apprenticeship-Training-Agent-details/2sqz-x45d) | 17,222 | 2026-12-01 | Monthly | n/a |
+| Washington State Criminal Justice Training Commission Officer Certification Cases | `r5ki-dmfz` | [open](https://data.wa.gov/Public-Safety/Washington-State-Criminal-Justice-Training-Commiss/r5ki-dmfz) | n/a | 2026-11-19 | Twice Monthly | n/a |
+| L&I Apprenticeship Training Agent details | `2sqz-x45d` | [open](https://data.wa.gov/Labor/L-I-Apprenticeship-Training-Agent-details/2sqz-x45d) | n/a | 2026-12-01 | Monthly | n/a |
 
 ### Jail population
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| WA Prisons Average Daily Population | `k67g-t283` | [open](https://data.wa.gov/Public-Safety/WA-Prisons-Average-Daily-Population/k67g-t283) | 12 | 2024-03-22 | Monthly | n/a |
+| WA Prisons Average Daily Population | `k67g-t283` | [open](https://data.wa.gov/Public-Safety/WA-Prisons-Average-Daily-Population/k67g-t283) | n/a | 2024-03-22 | Monthly | n/a |
 
 ### Crime statistics
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Arrests for Criminal Offenses Reported to the Clarkston Police Department, NIBRS Group B | `myws-9yw2` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-to-the-Clar/myws-9yw2) | 50 | 2022-03-14 | Annually | Public Domain U.S. Government |
-| Arrests for Criminal Offenses Reported to the Clarkston Police Department, NIBRS Group A | `ts74-pnhq` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-to-the-Clar/ts74-pnhq) | 165 | 2022-03-14 | Annually | Public Domain U.S. Government |
-| Arrests for Criminal Offenses (Groups A & B) as Reported by the Asotin County Sheriff's Office to NIBRS | `myt4-rvx9` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Groups-A-B-as-Report/myt4-rvx9) | 54 | 2022-02-08 | Annually | Public Domain U.S. Government |
+| Arrests for Criminal Offenses Reported to the Clarkston Police Department, NIBRS Group B | `myws-9yw2` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-to-the-Clar/myws-9yw2) | n/a | 2022-03-14 | Annually | Public Domain U.S. Government |
+| Arrests for Criminal Offenses Reported to the Clarkston Police Department, NIBRS Group A | `ts74-pnhq` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Reported-to-the-Clar/ts74-pnhq) | n/a | 2022-03-14 | Annually | Public Domain U.S. Government |
+| Arrests for Criminal Offenses (Groups A & B) as Reported by the Asotin County Sheriff's Office to NIBRS | `myt4-rvx9` | [open](https://data.wa.gov/Public-Safety/Arrests-for-Criminal-Offenses-Groups-A-B-as-Report/myt4-rvx9) | n/a | 2022-02-08 | Annually | Public Domain U.S. Government |
 
 ### Fire and EMS incidents
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| City of Asotin Fire Department Incidents | `h8cm-thw9` | [open](https://data.wa.gov/Public-Safety/City-of-Asotin-Fire-Department-Incidents/h8cm-thw9) | 109 | 2022-04-04 | Annually | Public Domain U.S. Government |
-| Clarkston Fire Department Monthly Service Calls | `jpfc-mfcm` | [open](https://data.wa.gov/Public-Safety/Clarkston-Fire-Department-Monthly-Service-Calls/jpfc-mfcm) | 108 | 2020-06-02 | Annual | Public Domain U.S. Government |
-| WA Ground Ambulance Locally Set Rates | `r9b2-b8ff` | [open](https://data.wa.gov/health/WA-Ground-Ambulance-Locally-Set-Rates/r9b2-b8ff) | 643 | 2026-12-02 | Annually, and when rates submitted to OIC | n/a |
+| City of Asotin Fire Department Incidents | `h8cm-thw9` | [open](https://data.wa.gov/Public-Safety/City-of-Asotin-Fire-Department-Incidents/h8cm-thw9) | n/a | 2022-04-04 | Annually | Public Domain U.S. Government |
+| Clarkston Fire Department Monthly Service Calls | `jpfc-mfcm` | [open](https://data.wa.gov/Public-Safety/Clarkston-Fire-Department-Monthly-Service-Calls/jpfc-mfcm) | n/a | 2020-06-02 | Annual | Public Domain U.S. Government |
+| WA Ground Ambulance Locally Set Rates | `r9b2-b8ff` | [open](https://data.wa.gov/health/WA-Ground-Ambulance-Locally-Set-Rates/r9b2-b8ff) | n/a | 2026-12-02 | Annually, and when rates submitted to OIC | n/a |
 
 ### Payroll and compensation
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| L&I Intent Details - Journey Level Trades And Wages | `h95x-vpyj` | [open](https://data.wa.gov/Labor/L-I-Intent-Details-Journey-Level-Trades-And-Wages/h95x-vpyj) | 2,056,314 | 2026-12-01 | Daily | n/a |
-| Annual Salary 2010 thru 2013 | `y3ds-rkew` | [open](https://data.wa.gov/Labor/Annual-Salary-2010-thru-2013/y3ds-rkew) | 339,763 | 2015-01-22 | n/a | Public Domain |
-| L&I Affidavit Details -  Journey Level Trades And Wage Rates | `pcn2-jime` | [open](https://data.wa.gov/Labor/L-I-Affidavit-Details-Journey-Level-Trades-And-Wag/pcn2-jime) | 2,886,911 | 2026-12-01 | Daily | n/a |
+| L&I Intent Details - Journey Level Trades And Wages | `h95x-vpyj` | [open](https://data.wa.gov/Labor/L-I-Intent-Details-Journey-Level-Trades-And-Wages/h95x-vpyj) | n/a | 2026-12-01 | Daily | n/a |
+| Annual Salary 2010 thru 2013 | `y3ds-rkew` | [open](https://data.wa.gov/Labor/Annual-Salary-2010-thru-2013/y3ds-rkew) | n/a | 2015-01-22 | n/a | Public Domain |
+| L&I Affidavit Details -  Journey Level Trades And Wage Rates | `pcn2-jime` | [open](https://data.wa.gov/Labor/L-I-Affidavit-Details-Journey-Level-Trades-And-Wag/pcn2-jime) | n/a | 2026-12-01 | Daily | n/a |
 
 ### Positions and org charts
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Electric Vehicle Title and Registration Activity | `rpr4-cgyd` | [open](https://data.wa.gov/Transportation/Electric-Vehicle-Title-and-Registration-Activity/rpr4-cgyd) | 1,964,093 | 2026-11-19 | Monthly | Open Data Commons Open Database License |
-| Report Card Administrators by School Title I Served Status School Years 2017-18 to 2024-25 | `y5rh-ac7m` | [open](https://data.wa.gov/education/Report-Card-Administrators-by-School-Title-I-Serve/y5rh-ac7m) | 92,224 | 2026-07-28 | Annual | Creative Commons Attribution 4.0 International |
-| Report Card Student Access to Teachers by School Title I Served Status School Year 2017-18 | `eq2w-mgus` | [open](https://data.wa.gov/education/Report-Card-Student-Access-to-Teachers-by-School-T/eq2w-mgus) | 274,664 | 2026-07-29 | Annual | Creative Commons Attribution 4.0 International |
+| Electric Vehicle Title and Registration Activity | `rpr4-cgyd` | [open](https://data.wa.gov/Transportation/Electric-Vehicle-Title-and-Registration-Activity/rpr4-cgyd) | n/a | 2026-11-19 | Monthly | Open Data Commons Open Database License |
+| Report Card Administrators by School Title I Served Status School Years 2017-18 to 2024-25 | `y5rh-ac7m` | [open](https://data.wa.gov/education/Report-Card-Administrators-by-School-Title-I-Serve/y5rh-ac7m) | n/a | 2026-07-28 | Annual | Creative Commons Attribution 4.0 International |
+| Report Card Student Access to Teachers by School Title I Served Status School Year 2017-18 | `eq2w-mgus` | [open](https://data.wa.gov/education/Report-Card-Student-Access-to-Teachers-by-School-T/eq2w-mgus) | n/a | 2026-07-29 | Annual | Creative Commons Attribution 4.0 International |
 
 ### Employee discipline
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Report Card Discipline for 2014-15 | `eeja-nwmh` | [open](https://data.wa.gov/education/Report-Card-Discipline-for-2014-15/eeja-nwmh) | 407,627 | 2025-05-05 | One Time | Creative Commons Attribution 4.0 International |
-| Report Card Discipline for 2014-15 to 2021-22 School Year | `fwbr-3ker` | [open](https://data.wa.gov/education/Report-Card-Discipline-for-2014-15-to-2021-22-Scho/fwbr-3ker) | 3,431,392 | 2025-05-05 | Annually through 2021-22 School Year | Creative Commons Attribution 4.0 International |
-| Report Card Discipline for 2015-16 | `eem2-bfzj` | [open](https://data.wa.gov/education/Report-Card-Discipline-for-2015-16/eem2-bfzj) | 410,408 | 2025-05-05 | One Time | Creative Commons Attribution 4.0 International |
+| Report Card Discipline for 2014-15 | `eeja-nwmh` | [open](https://data.wa.gov/education/Report-Card-Discipline-for-2014-15/eeja-nwmh) | n/a | 2025-05-05 | One Time | Creative Commons Attribution 4.0 International |
+| Report Card Discipline for 2014-15 to 2021-22 School Year | `fwbr-3ker` | [open](https://data.wa.gov/education/Report-Card-Discipline-for-2014-15-to-2021-22-Scho/fwbr-3ker) | n/a | 2025-05-05 | Annually through 2021-22 School Year | Creative Commons Attribution 4.0 International |
+| Report Card Discipline for 2015-16 | `eem2-bfzj` | [open](https://data.wa.gov/education/Report-Card-Discipline-for-2015-16/eem2-bfzj) | n/a | 2025-05-05 | One Time | Creative Commons Attribution 4.0 International |
 
 ### Financial disclosures and ethics filings
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Financial Affairs Disclosures | `ehbc-shxw` | [open](https://data.wa.gov/Politics/Financial-Affairs-Disclosures/ehbc-shxw) | 135,953 | 2026-12-01 | Continuously. New records are added within 5 minutes of being filed with the PDC. | Public Domain |
-| Public Disclosure Reporting Periods | `uwe8-9un3` | [open](https://data.wa.gov/Politics/Public-Disclosure-Reporting-Periods/uwe8-9un3) | 850 | 2026-09-29 | Yearly | n/a |
+| Financial Affairs Disclosures | `ehbc-shxw` | [open](https://data.wa.gov/Politics/Financial-Affairs-Disclosures/ehbc-shxw) | n/a | 2026-12-01 | Continuously. New records are added within 5 minutes of being filed with the PDC. | Public Domain |
+| Public Disclosure Reporting Periods | `uwe8-9un3` | [open](https://data.wa.gov/Politics/Public-Disclosure-Reporting-Periods/uwe8-9un3) | n/a | 2026-09-29 | Yearly | n/a |
 
 ### Workforce diversity
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Race/ethnicity Percentage of Children Entering Out-of-Home Care, 2010-2022 | `j2xg-kg6j` | [open](https://data.wa.gov/health/Race-ethnicity-Percentage-of-Children-Entering-Out/j2xg-kg6j) | 16,404 | 2026-08-26 | Annually | n/a |
-| Rate of Children Entering Out-of-Home Care by Race/ethnicity, 2010-2022 | `nv7a-nzk6` | [open](https://data.wa.gov/education/Rate-of-Children-Entering-Out-of-Home-Care-by-Race/nv7a-nzk6) | 72 | 2026-08-26 | Annually | n/a |
-| Assessment Data - Detailed Race and Ethnicity (2025-26) | `s48z-66eq` | [open](https://data.wa.gov/education/Assessment-Data-Detailed-Race-and-Ethnicity-2025-2/s48z-66eq) | 1,560 | 2026-11-24 | Once | Creative Commons Attribution \| NoDerivatives 4.0 International License |
+| Race/ethnicity Percentage of Children Entering Out-of-Home Care, 2010-2022 | `j2xg-kg6j` | [open](https://data.wa.gov/health/Race-ethnicity-Percentage-of-Children-Entering-Out/j2xg-kg6j) | n/a | 2026-08-26 | Annually | n/a |
+| Rate of Children Entering Out-of-Home Care by Race/ethnicity, 2010-2022 | `nv7a-nzk6` | [open](https://data.wa.gov/education/Rate-of-Children-Entering-Out-of-Home-Care-by-Race/nv7a-nzk6) | n/a | 2026-08-26 | Annually | n/a |
+| Assessment Data - Detailed Race and Ethnicity (2025-26) | `s48z-66eq` | [open](https://data.wa.gov/education/Assessment-Data-Detailed-Race-and-Ethnicity-2025-2/s48z-66eq) | n/a | 2026-11-24 | Once | Creative Commons Attribution \| NoDerivatives 4.0 International License |
 
 ### Checkbook and vendor payments
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Asotin County Library District Expenditures | `nm4j-29kd` | [open](https://data.wa.gov/Culture-and-Community/Asotin-County-Library-District-Expenditures/nm4j-29kd) | 8 | 2026-11-23 | Annually | Public Domain |
-| Expenditures by Candidates and Political Committees | `tijg-9zyp` | [open](https://data.wa.gov/Politics/Expenditures-by-Candidates-and-Political-Committee/tijg-9zyp) | 1,110,949 | 2026-12-02 | Daily | See Terms of Use |
-| Expenditures by out-of-state political committees | `mzg4-pm9n` | [open](https://data.wa.gov/Politics/Expenditures-by-out-of-state-political-committees/mzg4-pm9n) | 14,503 | 2026-11-24 | Updated every 2 minutes | See Terms of Use |
+| Asotin County Library District Expenditures | `nm4j-29kd` | [open](https://data.wa.gov/Culture-and-Community/Asotin-County-Library-District-Expenditures/nm4j-29kd) | n/a | 2026-11-23 | Annually | Public Domain |
+| Expenditures by Candidates and Political Committees | `tijg-9zyp` | [open](https://data.wa.gov/Politics/Expenditures-by-Candidates-and-Political-Committee/tijg-9zyp) | n/a | 2026-12-02 | Daily | See Terms of Use |
+| Expenditures by out-of-state political committees | `mzg4-pm9n` | [open](https://data.wa.gov/Politics/Expenditures-by-out-of-state-political-committees/mzg4-pm9n) | n/a | 2026-11-24 | Updated every 2 minutes | See Terms of Use |
 
 ### Contracts and procurement
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Agency Contracts Fiscal Year 2014 | `jeuk-pueh` | [open](https://data.wa.gov/Procurements-and-Contracts/Agency-Contracts-Fiscal-Year-2014/jeuk-pueh) | 52,961 | 2026-06-12 | n/a | Public Domain |
-| Agency Contracts Fiscal Year 2015 | `j59h-dkq5` | [open](https://data.wa.gov/Procurements-and-Contracts/Agency-Contracts-Fiscal-Year-2015/j59h-dkq5) | 36,046 | 2026-06-12 | n/a | Public Domain |
-| Agency Contracts Fiscal Year 2016 | `dq2q-43tp` | [open](https://data.wa.gov/Procurements-and-Contracts/Agency-Contracts-Fiscal-Year-2016/dq2q-43tp) | 38,290 | 2026-06-12 | n/a | Public Domain |
+| Agency Contracts Fiscal Year 2014 | `jeuk-pueh` | [open](https://data.wa.gov/Procurements-and-Contracts/Agency-Contracts-Fiscal-Year-2014/jeuk-pueh) | n/a | 2026-06-12 | n/a | Public Domain |
+| Agency Contracts Fiscal Year 2015 | `j59h-dkq5` | [open](https://data.wa.gov/Procurements-and-Contracts/Agency-Contracts-Fiscal-Year-2015/j59h-dkq5) | n/a | 2026-06-12 | n/a | Public Domain |
+| Agency Contracts Fiscal Year 2016 | `dq2q-43tp` | [open](https://data.wa.gov/Procurements-and-Contracts/Agency-Contracts-Fiscal-Year-2016/dq2q-43tp) | n/a | 2026-06-12 | n/a | Public Domain |
 
 ### Grants
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Child Care Stabilization Grant Awards during COVID-19 Pandemic (Washington State) | `kas3-3xup` | [open](https://data.wa.gov/education/Child-Care-Stabilization-Grant-Awards-during-COVID/kas3-3xup) | 7,257 | 2026-08-25 | None | n/a |
+| Child Care Stabilization Grant Awards during COVID-19 Pandemic (Washington State) | `kas3-3xup` | [open](https://data.wa.gov/education/Child-Care-Stabilization-Grant-Awards-during-COVID/kas3-3xup) | n/a | 2026-08-25 | None | n/a |
 
 ### Lawsuits, claims and settlements
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Washington State Wildfire Insurance Claims | `4iha-unm9` | [open](https://data.wa.gov/Natural-Resources-Environment/Washington-State-Wildfire-Insurance-Claims/4iha-unm9) | 14 | 2026-11-19 | Monthly | n/a |
-| Work-Related Musculoskeletal Disorder Claim Rate and Rate Ratios; Washington State, by Risk Classification and North American Industry Classification | `7w96-mhxh` | [open](https://data.wa.gov/health/Work-Related-Musculoskeletal-Disorder-Claim-Rate-a/7w96-mhxh) | 1,474 | 2023-01-30 | 1 Time | n/a |
+| Washington State Wildfire Insurance Claims | `4iha-unm9` | [open](https://data.wa.gov/Natural-Resources-Environment/Washington-State-Wildfire-Insurance-Claims/4iha-unm9) | n/a | 2026-11-19 | Monthly | n/a |
+| Work-Related Musculoskeletal Disorder Claim Rate and Rate Ratios; Washington State, by Risk Classification and North American Industry Classification | `7w96-mhxh` | [open](https://data.wa.gov/health/Work-Related-Musculoskeletal-Disorder-Claim-Rate-a/7w96-mhxh) | n/a | 2023-01-30 | 1 Time | n/a |
 
 ### Surplus and auctions
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Candidate Surplus Funds Latest Report | `3cbn-54c3` | [open](https://data.wa.gov/Politics/Candidate-Surplus-Funds-Latest-Report/3cbn-54c3) | 426 | 2026-12-01 | Continuous. Maximum lag is 5 minutes. | See Terms of Use |
-| Candidate Surplus Funds Reports | `9kcu-2bem` | [open](https://data.wa.gov/Politics/Candidate-Surplus-Funds-Reports/9kcu-2bem) | 22,905 | 2026-12-01 | Continuous. Maximum lag is 5 minutes. | Public Domain |
-| Surplus Funds Expenditures | `ti55-mvy5` | [open](https://data.wa.gov/Politics/Surplus-Funds-Expenditures/ti55-mvy5) | 47,732 | 2026-12-01 | Continuous. Maximum lag is 5 minutes. | See Terms of Use |
+| Candidate Surplus Funds Latest Report | `3cbn-54c3` | [open](https://data.wa.gov/Politics/Candidate-Surplus-Funds-Latest-Report/3cbn-54c3) | n/a | 2026-12-01 | Continuous. Maximum lag is 5 minutes. | See Terms of Use |
+| Candidate Surplus Funds Reports | `9kcu-2bem` | [open](https://data.wa.gov/Politics/Candidate-Surplus-Funds-Reports/9kcu-2bem) | n/a | 2026-12-01 | Continuous. Maximum lag is 5 minutes. | Public Domain |
+| Surplus Funds Expenditures | `ti55-mvy5` | [open](https://data.wa.gov/Politics/Surplus-Funds-Expenditures/ti55-mvy5) | n/a | 2026-12-01 | Continuous. Maximum lag is 5 minutes. | See Terms of Use |
 
 ### Lobbyists and campaign finance
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Lobbyist Summary | `c4ag-3cmj` | [open](https://data.wa.gov/Politics/Lobbyist-Summary/c4ag-3cmj) | 10,656 | 2026-12-02 | Daily | See Terms of Use |
-| Lobbyist Reporting History | `nuwx-ay5h` | [open](https://data.wa.gov/Politics/Lobbyist-Reporting-History/nuwx-ay5h) | 206,167 | 2026-12-02 | Updated every 2 minutes | See Terms of Use |
-| Lobbyist Agent Employers | `e7sd-jbuy` | [open](https://data.wa.gov/Politics/Lobbyist-Agent-Employers/e7sd-jbuy) | 56,699 | 2026-12-02 | Daily | See Terms of Use |
+| Lobbyist Summary | `c4ag-3cmj` | [open](https://data.wa.gov/Politics/Lobbyist-Summary/c4ag-3cmj) | n/a | 2026-12-02 | Daily | See Terms of Use |
+| Lobbyist Reporting History | `nuwx-ay5h` | [open](https://data.wa.gov/Politics/Lobbyist-Reporting-History/nuwx-ay5h) | n/a | 2026-12-02 | Updated every 2 minutes | See Terms of Use |
+| Lobbyist Agent Employers | `e7sd-jbuy` | [open](https://data.wa.gov/Politics/Lobbyist-Agent-Employers/e7sd-jbuy) | n/a | 2026-12-02 | Daily | See Terms of Use |
 
 ### Fuel transactions
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Active, Revoked, or Canceled Fuel Tax Licenses by Department of Licensing | `hkzi-c5cu` | [open](https://data.wa.gov/Transportation/Active-Revoked-or-Canceled-Fuel-Tax-Licenses-by-De/hkzi-c5cu) | 496 | 2026-11-04 | Monthly | Open Data Commons Open Database License |
-| Aircraft Fuel Users Certified by Department of Licensing | `4fmy-f43r` | [open](https://data.wa.gov/Transportation/Aircraft-Fuel-Users-Certified-by-Department-of-Lic/4fmy-f43r) | 70 | 2026-11-04 | Monthly | Open Data Commons Open Database License |
-| Licensed Dyed Diesel Users by Department of Licensing | `idt5-7gsp` | [open](https://data.wa.gov/Transportation/Licensed-Dyed-Diesel-Users-by-Department-of-Licens/idt5-7gsp) | 64 | 2026-11-04 | Monthly | Open Data Commons Open Database License |
+| Active, Revoked, or Canceled Fuel Tax Licenses by Department of Licensing | `hkzi-c5cu` | [open](https://data.wa.gov/Transportation/Active-Revoked-or-Canceled-Fuel-Tax-Licenses-by-De/hkzi-c5cu) | n/a | 2026-11-04 | Monthly | Open Data Commons Open Database License |
+| Aircraft Fuel Users Certified by Department of Licensing | `4fmy-f43r` | [open](https://data.wa.gov/Transportation/Aircraft-Fuel-Users-Certified-by-Department-of-Lic/4fmy-f43r) | n/a | 2026-11-04 | Monthly | Open Data Commons Open Database License |
+| Licensed Dyed Diesel Users by Department of Licensing | `idt5-7gsp` | [open](https://data.wa.gov/Transportation/Licensed-Dyed-Diesel-Users-by-Department-of-Licens/idt5-7gsp) | n/a | 2026-11-04 | Monthly | Open Data Commons Open Database License |
 
 ### Traffic crashes
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Asotin County Vehicle Collisions | `yu78-e98h` | [open](https://data.wa.gov/Transportation/Asotin-County-Vehicle-Collisions/yu78-e98h) | 414 | 2022-02-25 | Updated Annually | Public Domain |
+| Asotin County Vehicle Collisions | `yu78-e98h` | [open](https://data.wa.gov/Transportation/Asotin-County-Vehicle-Collisions/yu78-e98h) | n/a | 2022-02-25 | Updated Annually | Public Domain |
 
 ### Public records (FOIA) request logs
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Public Records Requests | `2xmg-9s94` | [open](https://data.wa.gov/dataset/Public-Records-Requests/2xmg-9s94) | 14 | 2016-11-10 | n/a | Public Domain U.S. Government |
+| Public Records Requests | `2xmg-9s94` | [open](https://data.wa.gov/dataset/Public-Records-Requests/2xmg-9s94) | n/a | 2016-11-10 | n/a | Public Domain U.S. Government |
 
 ### Building permits and code enforcement
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| City of Colfax: Building Permits January 2016 | `iqrw-294q` | [open](https://data.wa.gov/Economics/City-of-Colfax-Building-Permits-January-2016/iqrw-294q) | 4 | 2016-03-15 | n/a | Public Domain |
-| City of Clarkston Building Permits | `uxv9-c2g9` | [open](https://data.wa.gov/Economics/City-of-Clarkston-Building-Permits/uxv9-c2g9) | 2,663 | 2020-10-08 | Annually | Public Domain U.S. Government |
-| City of Colfax: Building Permits February 2016 | `sefr-g784` | [open](https://data.wa.gov/Economics/City-of-Colfax-Building-Permits-February-2016/sefr-g784) | 11 | 2016-03-15 | n/a | Public Domain |
+| City of Colfax: Building Permits January 2016 | `iqrw-294q` | [open](https://data.wa.gov/Economics/City-of-Colfax-Building-Permits-January-2016/iqrw-294q) | n/a | 2016-03-15 | n/a | Public Domain |
+| City of Clarkston Building Permits | `uxv9-c2g9` | [open](https://data.wa.gov/Economics/City-of-Clarkston-Building-Permits/uxv9-c2g9) | n/a | 2020-10-08 | Annually | Public Domain U.S. Government |
+| City of Colfax: Building Permits February 2016 | `sefr-g784` | [open](https://data.wa.gov/Economics/City-of-Colfax-Building-Permits-February-2016/sefr-g784) | n/a | 2016-03-15 | n/a | Public Domain |
 
 ### Business licenses
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Department of Licensing's Business Licenses Related to the Transportation Industry | `ucdg-xgbj` | [open](https://data.wa.gov/Employment/Department-of-Licensing-s-Business-Licenses-Relate/ucdg-xgbj) | 38,749 | 2026-11-20 | Monthly | Open Data Commons Open Database License |
-| Professional Licenses Issued in Asotin County | `c6k8-zyhf` | [open](https://data.wa.gov/Economics/Professional-Licenses-Issued-in-Asotin-County/c6k8-zyhf) | 128 | 2021-03-26 | Annually | n/a |
-| Department of Licensing Professional License Counts | `a2n7-rij5` | [open](https://data.wa.gov/Employment/Department-of-Licensing-Professional-License-Count/a2n7-rij5) | 3,167 | 2026-11-20 | Monthly | Open Data Commons Open Database License |
+| Department of Licensing's Business Licenses Related to the Transportation Industry | `ucdg-xgbj` | [open](https://data.wa.gov/Employment/Department-of-Licensing-s-Business-Licenses-Relate/ucdg-xgbj) | n/a | 2026-11-20 | Monthly | Open Data Commons Open Database License |
+| Professional Licenses Issued in Asotin County | `c6k8-zyhf` | [open](https://data.wa.gov/Economics/Professional-Licenses-Issued-in-Asotin-County/c6k8-zyhf) | n/a | 2021-03-26 | Annually | n/a |
+| Department of Licensing Professional License Counts | `a2n7-rij5` | [open](https://data.wa.gov/Employment/Department-of-Licensing-Professional-License-Count/a2n7-rij5) | n/a | 2026-11-20 | Monthly | Open Data Commons Open Database License |
 
 ### Property assessments
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| AIM-EOC-MSP-SBA Assessments School (with suppression - new format)_2016 | `7qaw-cgfu` | [open](https://data.wa.gov/Education/AIM-EOC-MSP-SBA-Assessments-School-with-suppressio/7qaw-cgfu) | 248,587 | 2025-05-05 | n/a | n/a |
-| AIM-EOC-MSP-SBA Assessments School (with suppression - new format)_2017 | `jgxp-uvwe` | [open](https://data.wa.gov/Education/AIM-EOC-MSP-SBA-Assessments-School-with-suppressio/jgxp-uvwe) | 250,540 | 2025-05-05 | n/a | n/a |
-| Report Card Assessment School Years 2021-22 Through Present | `9fjj-2374` | [open](https://data.wa.gov/education/Report-Card-Assessment-School-Years-2021-22-Throug/9fjj-2374) | 3,945,220 | 2026-11-17 | Annually | Creative Commons Attribution \| NoDerivatives 4.0 International License |
+| AIM-EOC-MSP-SBA Assessments School (with suppression - new format)_2016 | `7qaw-cgfu` | [open](https://data.wa.gov/Education/AIM-EOC-MSP-SBA-Assessments-School-with-suppressio/7qaw-cgfu) | n/a | 2025-05-05 | n/a | n/a |
+| AIM-EOC-MSP-SBA Assessments School (with suppression - new format)_2017 | `jgxp-uvwe` | [open](https://data.wa.gov/Education/AIM-EOC-MSP-SBA-Assessments-School-with-suppressio/jgxp-uvwe) | n/a | 2025-05-05 | n/a | n/a |
+| Report Card Assessment School Years 2021-22 Through Present | `9fjj-2374` | [open](https://data.wa.gov/education/Report-Card-Assessment-School-Years-2021-22-Throug/9fjj-2374) | n/a | 2026-11-17 | Annually | Creative Commons Attribution \| NoDerivatives 4.0 International License |
 
 ### Health inspections
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Asotin County Current Restaurant Inspections | `tb2x-p7u5` | [open](https://data.wa.gov/Public-Safety/Asotin-County-Current-Restaurant-Inspections/tb2x-p7u5) | 84 | 2020-12-04 | Annually | Public Domain U.S. Government |
+| Asotin County Current Restaurant Inspections | `tb2x-p7u5` | [open](https://data.wa.gov/Public-Safety/Asotin-County-Current-Restaurant-Inspections/tb2x-p7u5) | n/a | 2020-12-04 | Annually | Public Domain U.S. Government |
 
 ### Elections
 
 | Dataset | 4x4 id | Link | Row count | Last updated | Update frequency | License |
 |---|---|---|---|---|---|---|
-| Asotin County Primary Election Results, August 2, 2022 | `6tn4-v96d` | [open](https://data.wa.gov/Politics/Asotin-County-Primary-Election-Results-August-2-20/6tn4-v96d) | 1,285 | 2024-08-16 | Completed | Public Domain U.S. Government |
-| Asotin County Primary Election Results, August 7, 2018 | `rtpa-hmyk` | [open](https://data.wa.gov/Politics/Asotin-County-Primary-Election-Results-August-7-20/rtpa-hmyk) | 1,202 | 2021-10-20 | Complete | Public Domain U.S. Government |
-| Asotin County General Election Results, November 3, 2020 | `36k8-snwu` | [open](https://data.wa.gov/Politics/Asotin-County-General-Election-Results-November-3-/36k8-snwu) | 2,233 | 2021-08-10 | 2020 | Public Domain U.S. Government |
+| Asotin County Primary Election Results, August 2, 2022 | `6tn4-v96d` | [open](https://data.wa.gov/Politics/Asotin-County-Primary-Election-Results-August-2-20/6tn4-v96d) | n/a | 2024-08-16 | Completed | Public Domain U.S. Government |
+| Asotin County Primary Election Results, August 7, 2018 | `rtpa-hmyk` | [open](https://data.wa.gov/Politics/Asotin-County-Primary-Election-Results-August-7-20/rtpa-hmyk) | n/a | 2021-10-20 | Complete | Public Domain U.S. Government |
+| Asotin County General Election Results, November 3, 2020 | `36k8-snwu` | [open](https://data.wa.gov/Politics/Asotin-County-General-Election-Results-November-3-/36k8-snwu) | n/a | 2021-08-10 | 2020 | Public Domain U.S. Government |
