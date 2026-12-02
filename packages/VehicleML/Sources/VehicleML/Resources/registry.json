@@ -14,6 +14,19 @@
       "minimumOS": "17.0"
     },
     {
+      "name": "plate-detector-yolov8n",
+      "task": "plate-detection",
+      "version": "0.1.0",
+      "url": "https://github.com/noktirnal42/PlateWatch/releases/download/models-v0.1.0/plate-detector-yolov8n.aar",
+      "sha256": "07b3b8e978b97989a92aab540d977cbd337622dc4ec4d40c1a5f18c8c801d6cc",
+      "sourceURL": "https://github.com/joker5914/yolov8n-license-plate",
+      "license": "AGPL-3.0 (model weights used per upstream terms; see registry notes)",
+      "inputDescription": "IMAGE 640x640 BGR letterboxed; YOLOv8 license plate detection",
+      "minimumOS": "17.0",
+      "format": "aar",
+      "notes": "Converted from joker5914/yolov8n-license-plate; retained as a fallback behind the stronger Create ML detector."
+    },
+    {
       "name": "vehicle-detector-yolov8n",
       "task": "vehicle-detection",
       "version": "0.1.0",
@@ -36,6 +49,32 @@
       "inputDescription": "TENSOR pixel_values float32 NCHW [1,3,224,224], RGB, scale 1/255, mean 0.5, std 0.5; ViT-B/16, 10 vehicle types; outputs logits (apply softmax)",
       "format": "aar",
       "minimumOS": "17.0"
+    },
+    {
+      "name": "vehicle-make-model-classifier",
+      "task": "vehicle-make-model-classification",
+      "version": "0.1.0",
+      "url": "https://github.com/noktirnal42/PlateWatch/releases/download/models-v0.1.0/vehicle-make-model-classifier.aar",
+      "sha256": "b1f5893322e4e87af061cd4aca10aedb1d8b8a8704237762e5a556c8f53acc407",
+      "sourceURL": "https://huggingface.co/dima806/car_models_image_detection",
+      "license": "Apache-2.0",
+      "inputDescription": "IMAGE 224x224 RGB; ViT-B/16 car model classifier",
+      "minimumOS": "17.0",
+      "format": "aar",
+      "notes": "Fine-grained car make and model classifier; optional enrichment only."
+    },
+    {
+      "name": "vehicle-reid-osnet-x0_25",
+      "task": "vehicle-reid",
+      "version": "0.1.0",
+      "url": "https://github.com/noktirnal42/PlateWatch/releases/download/models-v0.1.0/vehicle-reid-osnet-x0_25.aar",
+      "sha256": "9aaf3322ce2f9ee7edd716e1f48be18838a22fa5df8d22e201c8b977b35e3013",
+      "sourceURL": "https://github.com/KaiyangZhou/deep-person-reid",
+      "license": "MIT",
+      "inputDescription": "IMAGE 128x256 RGB; outputs 512-dim embedding",
+      "minimumOS": "17.0",
+      "format": "aar",
+      "notes": "Optional vehicle re-identification enrichment; never a standalone identity decision."
     }
   ]
 }
